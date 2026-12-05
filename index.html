@@ -374,7 +374,6 @@
     '両方', 'both', '前提', 'api', 'ライブラリ', '追加要素', 'ディメンション', 'ボイチャ'
   ];
 
-  // 代表的なModの依存関係ルール
   const DEPENDENCY_RULES = [
     { match: ['iris'], loader: 'Fabric', deps: ['Fabric API', 'Sodium', 'Indium'] },
     { match: ['iris'], loader: 'Quilt', deps: ['Fabric API', 'QSL', 'Sodium', 'Indium'] },
@@ -410,7 +409,6 @@
       }
     }
 
-    // メモ文中の「前提: 〜」「依存: 〜」の抽出
     const patterns = /(?:前提|依存|必要|requires?|depends?)\s*[:：]\s*([^\n]+)/gi;
     let match;
     while ((match = patterns.exec(noteLower)) !== null) {
@@ -422,7 +420,6 @@
       });
     }
 
-    // 自分自身のMod名は除外
     return Array.from(found).filter(d => d.toLowerCase() !== nameLower.trim());
   }
 
@@ -506,10 +503,14 @@
   function normalizeMemo(m) {
     const side = m.side || detectEnvironment(m.modName, m.category || '', m.note || '').side;
     const autoDeps = detectDependencies(m.modName, m.loader || 'Forge', m.note || '');
+    const rawDeps = Array.isArray(m.dependencies)
+      ? m.dependencies
+      : (typeof m.dependencies === 'string' ? m.dependencies.split(/[,、]/) : []);
     const manualDeps = Array.isArray(m.manualDeps)
       ? m.manualDeps
-      : (m.dependencies || '').split(/[,、]/).map(s => s.trim()).filter(Boolean);
-    const combinedDeps = Array.from(new Set([...autoDeps, ...manualDeps]));
+      : rawDeps;
+    const cleanManualDeps = manualDeps.map(s => String(s).trim()).filter(Boolean);
+    const combinedDeps = Array.from(new Set([...autoDeps, ...cleanManualDeps]));
     return {
       ...m,
       side,
