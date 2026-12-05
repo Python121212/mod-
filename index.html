@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>マイクラMod メモ帳</title>
+<style>
+  :root {
+    --bg: #1e1e1e;
+    --card: #2a2a2a;
+    --accent: #4caf50;
+    --accent-hover: #45a049;
+    --edit: #1e88e5;
+    --edit-hover: #1976d2;
+    --share: #8e24aa;
+    --share-hover: #7b1fa2;
+    --dep: #00acc1;
+    --dep-hover: #00838f;
+    --star: #fbc02d;
+    --done: #2e7d32;
+    --modrinth: #1bd96a;
+    --curseforge: #f16436;
+    --text: #f0f0f0;
+    --muted: #aaaaaa;
+    --border: #3d3d3d;
+    --danger: #e53935;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 16px;
+    max-width: 800px;
+    margin-inline: auto;
+  }
+  h1 {
+    font-size: 1.4rem;
+    margin-top: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 8px;
+  }
+  .controls, .form-card, .share-box {
+    background: var(--card);
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .share-box {
+    display: none;
+    border-color: var(--share);
+  }
+  .share-box p {
+    margin: 0 0 8px 0;
+    font-size: 0.85rem;
+    color: #ce93d8;
+  }
+  .form-card.editing {
+    border-color: var(--edit);
+    box-shadow: 0 0 8px rgba(30, 136, 229, 0.3);
+  }
+  .edit-banner {
+    display: none;
+    color: #64b5f6;
+    font-size: 0.85rem;
+    font-weight: bold;
+    margin-bottom: 8px;
+  }
+  .form-card.editing .edit-banner {
+    display: block;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  input, select, textarea {
+    background: #181818;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 0.95rem;
+    width: 100%;
+  }
+  .row > * { flex: 1; min-width: 120px; }
+  textarea { resize: vertical; min-height: 70px; }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary { background: #444; }
+  button.secondary:hover { background: #555; }
+  button.share-btn { background: var(--share); }
+  button.share-btn:hover { background: var(--share-hover); }
+  button.dep-btn { background: var(--dep); padding: 4px 8px; font-size: 0.75rem; }
+  button.dep-btn:hover { background: var(--dep-hover); }
+  button.small-btn { padding: 6px 10px; font-size: 0.8rem; }
+  button.edit-btn { background: var(--edit); }
+  button.edit-btn:hover { background: var(--edit-hover); }
+  button.danger { background: var(--danger); }
+  button.star-btn {
+    background: #353535;
+    color: #ccc;
+    border: 1px solid #555;
+  }
+  button.star-btn.active {
+    background: #4a3b00;
+    color: var(--star);
+    border-color: var(--star);
+  }
+  button.done-btn {
+    background: #353535;
+    color: #ccc;
+    border: 1px solid #555;
+  }
+  button.done-btn.active {
+    background: var(--done);
+    color: #fff;
+    border-color: #66bb6a;
+  }
+  .form-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .form-actions button { flex: 1; }
+  .auto-hint {
+    font-size: 0.8rem;
+    color: #90caf9;
+    margin-top: -6px;
+    margin-bottom: 10px;
+    min-height: 1.1em;
+    line-height: 1.4;
+  }
+  .dep-preview {
+    background: #1b282c;
+    border: 1px solid #2b4c54;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+    color: #80deea;
+    display: none;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .tab-btn {
+    background: #2b2b2b;
+    border: 1px solid var(--border);
+    color: #ccc;
+    padding: 7px 12px;
+    font-size: 0.85rem;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .memo-list { display: flex; flex-direction: column; gap: 12px; }
+  .memo-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .memo-item.side-client { border-left-color: #29b6f6; }
+  .memo-item.side-server { border-left-color: #ffa726; }
+  .memo-item.side-both { border-left-color: #ab47bc; }
+  .memo-item.is-done {
+    opacity: 0.82;
+  }
+  .memo-item.active-edit {
+    border-left-color: var(--edit);
+    background: #252c35;
+    opacity: 1;
+  }
+  .memo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .memo-title { font-size: 1.1rem; font-weight: bold; margin: 0; }
+  .card-actions { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .badge {
+    background: #383838;
+    color: #90ee90;
+    font-size: 0.78rem;
+    padding: 3px 8px;
+    border-radius: 4px;
+  }
+  .badge.loader { color: #81d4fa; }
+  .badge.side-client { background: #103547; color: #4fc3f7; }
+  .badge.side-server { background: #472c10; color: #ffb74d; }
+  .badge.side-both { background: #381842; color: #ce93d8; }
+  .badge.starred { background: #4a3b00; color: #ffe082; }
+  .badge.done { background: #1b4320; color: #a5d6a7; }
+  .memo-body {
+    white-space: pre-wrap;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: #ddd;
+    margin: 0 0 10px 0;
+  }
+  .deps-box {
+    background: #212629;
+    border-left: 3px solid var(--dep);
+    border-radius: 4px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+  }
+  .deps-title {
+    color: #4dd0e1;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+  .dep-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .dep-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #2d373b;
+    border: 1px solid #3f5259;
+    border-radius: 4px;
+    padding: 3px 8px;
+    color: #e0f7fa;
+    font-size: 0.78rem;
+  }
+  .dl-links {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px dashed #3d3d3d;
+  }
+  .dl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    text-decoration: none;
+    font-size: 0.8rem;
+    font-weight: bold;
+    padding: 5px 10px;
+    border-radius: 5px;
+    color: #111;
+  }
+  .dl-modrinth { background: var(--modrinth); }
+  .dl-modrinth:hover { filter: brightness(1.08); }
+  .dl-curseforge { background: var(--curseforge); color: #fff; }
+  .dl-curseforge:hover { filter: brightness(1.08); }
+  .dl-custom { background: #546e7a; color: #fff; }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+  }
+</style>
+</head>
+<body>
+
+<h1>🟩 マイクラMod メモ帳</h1>
+
+<div class="toolbar">
+  <button class="share-btn" onclick="generateShareUrl()">🔗 共有URLを作成</button>
+  <button class="secondary" onclick="copyAllText()">📋 全文テキストコピー</button>
+  <button class="secondary" onclick="exportData()">JSON書き出し</button>
+  <button class="secondary" onclick="document.getElementById('importFile').click()">JSON読み込み</button>
+  <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+</div>
+
+<div class="share-box" id="shareBox">
+  <p>このURLをLINEやDiscordで送ると、相手も同じメモ一覧を取り込めます：</p>
+  <div class="row" style="margin-bottom:0;">
+    <input type="text" id="shareUrlInput" readonly onclick="this.select()">
+    <button class="share-btn" style="flex:0 0 auto;" onclick="copyShareUrl()">URLをコピー</button>
+    <button class="secondary" style="flex:0 0 auto;" onclick="document.getElementById('shareBox').style.display='none'">閉じる</button>
+  </div>
+</div>
+
+<div class="form-card" id="formCard">
+  <div class="edit-banner">✏️ メモを編集中...</div>
+  <div class="row">
+    <input type="text" id="modName" placeholder="Mod名（例: Sodium / Iris / Create / Simple Voice Chat）" oninput="onFormChange()">
+  </div>
+  <div class="row">
+    <select id="side" onchange="userOverrodeSide = true; document.getElementById('autoHint').textContent = '';">
+      <option value="自動判定">⚙️ 動作環境：自動判定</option>
+      <option value="クライアント">💻 クライアント専用</option>
+      <option value="サーバー">🖥️ サーバー専用</option>
+      <option value="両方必須">🔄 両方必須（Client & Server）</option>
+      <option value="未分類">❓ 未分類</option>
+    </select>
+    <input type="text" id="mcVersion" placeholder="MCバージョン（例: 1.20.1）" oninput="onFormChange()">
+    <select id="loader" onchange="onFormChange()">
+      <option value="Forge">Forge</option>
+      <option value="Fabric">Fabric</option>
+      <option value="NeoForge">NeoForge</option>
+      <option value="Quilt">Quilt</option>
+      <option value="その他">その他</option>
+    </select>
+  </div>
+  <div class="auto-hint" id="autoHint"></div>
+  <div class="dep-preview" id="depPreview"></div>
+  <div class="row">
+    <input type="text" id="category" placeholder="分類（例: 軽量化 / 影Mod / ボイチャ / 便利系）" oninput="onFormChange()">
+    <input type="url" id="customUrl" placeholder="固定DLページURL（任意・空欄でも自動検索）">
+  </div>
+  <div class="row">
+    <input type="text" id="dependencies" placeholder="前提・依存Mod（自動検出されますが手動追記も可能・カンマ区切り）">
+  </div>
+  <div class="row">
+    <textarea id="note" placeholder="Config設定、ポート番号、エラー対策メモなど..." oninput="onFormChange()"></textarea>
+  </div>
+  <div class="form-actions">
+    <button id="submitBtn" onclick="saveForm()">メモを追加</button>
+    <button id="cancelBtn" class="secondary" onclick="cancelEdit()" style="display:none;">キャンセル</button>
+  </div>
+</div>
+
+<div class="controls">
+  <div class="tabs" id="sideTabs">
+    <button class="tab-btn active" onclick="setSideFilter('', this)">すべて</button>
+    <button class="tab-btn" onclick="setSideFilter('クライアント', this)">💻 クライアント</button>
+    <button class="tab-btn" onclick="setSideFilter('サーバー', this)">🖥️ サーバー</button>
+    <button class="tab-btn" onclick="setSideFilter('両方必須', this)">🔄 両方必須</button>
+    <button class="tab-btn" onclick="setSideFilter('未分類', this)">❓ 未分類</button>
+  </div>
+  <div class="tabs" id="statusTabs">
+    <button class="tab-btn active" onclick="setStatusFilter('all', this)">状態：すべて</button>
+    <button class="tab-btn" onclick="setStatusFilter('starred', this)">★ お気に入り</button>
+    <button class="tab-btn" onclick="setStatusFilter('undone', this)">📥 未DL</button>
+    <button class="tab-btn" onclick="setStatusFilter('done', this)">✅ DL完了</button>
+  </div>
+  <div class="row" style="margin-bottom:0;">
+    <input type="text" id="searchInput" placeholder="🔍 Mod名・依存Mod・メモ内容で検索..." oninput="renderMemos()">
+    <select id="filterLoader" onchange="renderMemos()">
+      <option value="">すべてのローダー</option>
+      <option value="Forge">Forge</option>
+      <option value="Fabric">Fabric</option>
+      <option value="NeoForge">NeoForge</option>
+      <option value="Quilt">Quilt</option>
+      <option value="その他">その他</option>
+    </select>
+  </div>
+</div>
+
+<div class="memo-list" id="memoList"></div>
+
+<script>
+  const STORAGE_KEY = 'mc_mod_memos_v1';
+  let memos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  let editingId = null;
+  let currentSideFilter = '';
+  let currentStatusFilter = 'all';
+  let userOverrodeSide = false;
+
+  const CLIENT_KEYWORDS = [
+    'sodium', 'rubidium', 'embeddium', 'iris', 'oculus', 'optifine',
+    'jei', 'rei', 'emi', 'jade', 'wthit', 'hwyla',
+    'xaero', 'journeymap', 'minimap', 'worldmap',
+    'modmenu', 'mod menu', 'appleskin', 'mouse tweaks', 'mousetweaks',
+    'inventory profiles', 'litematica', 'freecam', 'zoom', 'ok zoomer',
+    'entity culling', 'immediatelyfast', 'continuity', 'indium',
+    'sound physics', 'presence footsteps', '3d skin', 'chat heads',
+    'クライアント', 'client', '軽量化', '影mod', 'シェーダー', 'ミニマップ', 'ui', 'hud'
+  ];
+
+  const SERVER_KEYWORDS = [
+    'spark', 'chunky', 'ferritecore', 'lithium', 'canary', 'radium', 'modernfix',
+    'starlight', 'krypton', 'pluto', 'servercore', 'view distance',
+    'dynmap', 'bluemap', 'luckperms', 'worldedit', 'coreprotect',
+    'サーバー', 'server', '管理用', 'バックアップ', '権限', 'チャンク生成'
+  ];
+
+  const BOTH_KEYWORDS = [
+    'voice chat', 'simple voice chat', 'plasmo',
+    'create', 'mekanism', 'applied energistics', 'ae2', 'thermal', 'botania',
+    'twilight forest', 'ice and fire', 'alex', 'farmers delight', "farmer's delight",
+    'biomes o plenty', 'terralith', 'waystones', 'corpse', 'gravestone',
+    'curios', 'trinkets', 'architectury', 'geckolib', 'cloth config', 'kotlin',
+    '両方', 'both', '前提', 'api', 'ライブラリ', '追加要素', 'ディメンション', 'ボイチャ'
+  ];
+
+  const DEPENDENCY_RULES = [
+    { match: ['iris'], loader: 'Fabric', deps: ['Fabric API', 'Sodium', 'Indium'] },
+    { match: ['iris'], loader: 'Quilt', deps: ['Fabric API', 'QSL', 'Sodium', 'Indium'] },
+    { match: ['sodium'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['indium'], loader: 'Fabric', deps: ['Fabric API', 'Sodium'] },
+    { match: ['modmenu', 'mod menu'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['appleskin'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['litematica'], loader: 'Fabric', deps: ['Fabric API', 'MaLiLib'] },
+    { match: ['oculus'], loader: 'Forge', deps: ['Embeddium'] },
+    { match: ['oculus'], loader: 'NeoForge', deps: ['Embeddium'] },
+    { match: ['create'], loader: 'Forge', deps: ['Flywheel'] },
+    { match: ['create'], loader: 'Fabric', deps: ['Fabric API', 'Flywheel'] },
+    { match: ['simple voice chat', 'voice chat'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['twilight forest'], loader: 'Forge', deps: ['Patchouli'] },
+    { match: ['ice and fire'], loader: 'Forge', deps: ['Citadel'] },
+    { match: ["farmer's delight", 'farmers delight'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['botania'], loader: 'Fabric', deps: ['Fabric API', 'Patchouli'] },
+    { match: ['botania'], loader: 'Forge', deps: ['Patchouli', 'Curios API'] }
+  ];
+
+  function detectDependencies(modName, loader, note) {
+    const nameLower = (modName || '').toLowerCase();
+    const noteLower = (note || '').toLowerCase();
+    const found = new Set();
+
+    if (!nameLower.trim()) return [];
+
+    for (const rule of DEPENDENCY_RULES) {
+      const loaderMatch = !rule.loader || rule.loader.toLowerCase() === (loader || '').toLowerCase();
+      if (!loaderMatch) continue;
+      if (rule.match.some(m => nameLower.includes(m))) {
+        rule.deps.forEach(d => found.add(d));
+      }
+    }
+
+    const patterns = /(?:前提|依存|必要|requires?|depends?)\s*[:：]\s*([^
+]+)/gi;
+    let match;
+    while ((match = patterns.exec(noteLower)) !== null) {
+      match[1].split(/[,、/／]/).forEach(part => {
+        const clean = part.trim();
+        if (clean && clean.length <= 30) {
+          found.add(clean);
+        }
+      });
+    }
+
+    return Array.from(found).filter(d => d.toLowerCase() !== nameLower.trim());
+  }
+
+  function detectEnvironment(modName, category, note) {
+    const text = `${modName} ${category} ${note}`.toLowerCase();
+    if (!text.trim()) return { side: '未分類', reason: '' };
+
+    if (text.includes('クライアント専用') || text.includes('client only')) {
+      return { side: 'クライアント', reason: 'キーワード「クライアント」から自動判定' };
+    }
+    if (text.includes('サーバー専用') || text.includes('server only')) {
+      return { side: 'サーバー', reason: 'キーワード「サーバー」から自動判定' };
+    }
+    if (text.includes('両方必須') || text.includes('両方必要')) {
+      return { side: '両方必須', reason: 'キーワード「両方」から自動判定' };
+    }
+
+    for (const kw of BOTH_KEYWORDS) {
+      if (text.includes(kw)) {
+        return { side: '両方必須', reason: `「${kw}」に基づき【両方必須】と自動判定` };
+      }
+    }
+    for (const kw of CLIENT_KEYWORDS) {
+      if (text.includes(kw)) {
+        return { side: 'クライアント', reason: `「${kw}」に基づき【クライアント専用】と自動判定` };
+      }
+    }
+    for (const kw of SERVER_KEYWORDS) {
+      if (text.includes(kw)) {
+        return { side: 'サーバー', reason: `「${kw}」に基づき【サーバー専用】と自動判定` };
+      }
+    }
+
+    return { side: '未分類', reason: '' };
+  }
+
+  function onFormChange() {
+    const modName = document.getElementById('modName').value;
+    const loader = document.getElementById('loader').value;
+    const category = document.getElementById('category').value;
+    const note = document.getElementById('note').value;
+
+    const hintEl = document.getElementById('autoHint');
+    if (!userOverrodeSide) {
+      const envResult = detectEnvironment(modName, category, note);
+      hintEl.textContent = envResult.reason ? `✨ ${envResult.reason}` : '';
+    }
+
+    const autoDeps = detectDependencies(modName, loader, note);
+    const depPreviewEl = document.getElementById('depPreview');
+    if (autoDeps.length > 0) {
+      depPreviewEl.style.display = 'block';
+      depPreviewEl.innerHTML = `📦 検出された依存・前提Mod候補: <strong>${autoDeps.map(escapeHtml).join(', ')}</strong>`;
+    } else {
+      depPreviewEl.style.display = 'none';
+      depPreviewEl.innerHTML = '';
+    }
+  }
+
+  function buildModrinthUrl(queryName, mcVersion, loader) {
+    const params = new URLSearchParams();
+    params.set('q', queryName);
+    if (mcVersion && mcVersion !== 'バージョン未指定') {
+      params.set('v', mcVersion.trim());
+    }
+    if (loader && loader !== 'その他') {
+      params.set('l', loader.toLowerCase());
+    }
+    return `https://modrinth.com/mods?${params.toString()}`;
+  }
+
+  function buildCurseForgeUrl(queryName, mcVersion) {
+    const params = new URLSearchParams();
+    params.set('search', queryName);
+    if (mcVersion && mcVersion !== 'バージョン未指定') {
+      params.set('gameVersion', mcVersion.trim());
+    }
+    return `https://www.curseforge.com/minecraft/search?${params.toString()}`;
+  }
+
+  function normalizeMemo(m) {
+    const side = m.side || detectEnvironment(m.modName, m.category || '', m.note || '').side;
+    const autoDeps = detectDependencies(m.modName, m.loader || 'Forge', m.note || '');
+    const rawDeps = Array.isArray(m.dependencies)
+      ? m.dependencies
+      : (typeof m.dependencies === 'string' ? m.dependencies.split(/[,、]/) : []);
+    const manualDeps = Array.isArray(m.manualDeps)
+      ? m.manualDeps
+      : rawDeps;
+    const cleanManualDeps = manualDeps.map(s => String(s).trim()).filter(Boolean);
+    const combinedDeps = Array.from(new Set([...autoDeps, ...cleanManualDeps]));
+    return {
+      ...m,
+      side,
+      starred: Boolean(m.starred),
+      downloaded: Boolean(m.downloaded),
+      dependencies: combinedDeps
+    };
+  }
+
+  memos = memos.map(normalizeMemo);
+  saveMemos();
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (location.hash.startsWith('#data=')) {
+      try {
+        const encoded = location.hash.slice(6);
+        const jsonStr = decodeURIComponent(escape(atob(encoded)));
+        const sharedMemos = JSON.parse(jsonStr);
+        if (Array.isArray(sharedMemos) && sharedMemos.length > 0) {
+          if (confirm(`共有されたメモ（${sharedMemos.length}件）が見つかりました。
+現在のメモ一覧に【追加（統合）】しますか？`)) {
+            const existingIds = new Set(memos.map(m => m.id));
+            sharedMemos.forEach(sm => {
+              if (!existingIds.has(sm.id)) {
+                memos.push(normalizeMemo(sm));
+              }
+            });
+            saveMemos();
+            alert('共有メモを取り込みました！');
+          }
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+      } catch (e) {
+        console.error('共有データの読み込みに失敗:', e);
+      }
+    }
+    renderMemos();
+  });
+
+  function saveMemos() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
+  }
+
+  function toggleStar(id) {
+    const target = memos.find(m => m.id === id);
+    if (!target) return;
+    target.starred = !target.starred;
+    saveMemos();
+    renderMemos();
+  }
+
+  function toggleDownloaded(id) {
+    const target = memos.find(m => m.id === id);
+    if (!target) return;
+    target.downloaded = !target.downloaded;
+    saveMemos();
+    renderMemos();
+  }
+
+  function saveForm() {
+    const modName = document.getElementById('modName').value.trim();
+    const mcVersion = document.getElementById('mcVersion').value.trim();
+    const loader = document.getElementById('loader').value;
+    const category = document.getElementById('category').value.trim();
+    const customUrl = document.getElementById('customUrl').value.trim();
+    const depInput = document.getElementById('dependencies').value.trim();
+    const note = document.getElementById('note').value.trim();
+    let side = document.getElementById('side').value;
+
+    if (!modName) {
+      alert('Mod名を入力してください');
+      return;
+    }
+
+    if (side === '自動判定') {
+      side = detectEnvironment(modName, category, note).side;
+    }
+
+    const autoDeps = detectDependencies(modName, loader, note);
+    const inputDeps = depInput.split(/[,、]/).map(s => s.trim()).filter(Boolean);
+    const dependencies = Array.from(new Set([...autoDeps, ...inputDeps]));
+
+    if (editingId !== null) {
+      const index = memos.findIndex(m => m.id === editingId);
+      if (index !== -1) {
+        memos[index] = {
+          ...memos[index],
+          modName,
+          side,
+          mcVersion: mcVersion || 'バージョン未指定',
+          loader,
+          category,
+          customUrl,
+          dependencies,
+          note
+        };
+      }
+      cancelEdit();
+    } else {
+      memos.unshift({
+        id: Date.now(),
+        modName,
+        side,
+        mcVersion: mcVersion || 'バージョン未指定',
+        loader,
+        category,
+        customUrl,
+        dependencies,
+        starred: false,
+        downloaded: false,
+        note
+      });
+      clearInputs();
+    }
+
+    saveMemos();
+    renderMemos();
+  }
+
+  function addDependencyAsMemo(depName, mcVersion, loader) {
+    const exists = memos.some(m =>
+      m.modName.toLowerCase() === depName.toLowerCase() &&
+      m.mcVersion === mcVersion &&
+      m.loader === loader
+    );
+    if (exists) {
+      alert(`「${depName}」はすでにメモ一覧にあります。`);
+      return;
+    }
+    const side = detectEnvironment(depName, '前提Mod', '').side;
+    const newMemo = normalizeMemo({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      modName: depName,
+      side,
+      mcVersion,
+      loader,
+      category: '前提・依存Mod',
+      customUrl: '',
+      dependencies: [],
+      starred: false,
+      downloaded: false,
+      note: '依存関係から自動追加されたMod'
+    });
+    memos.unshift(newMemo);
+    saveMemos();
+    renderMemos();
+    alert(`「${depName}」をメモ一覧に追加しました！`);
+  }
+
+  function startEdit(id) {
+    const target = memos.find(m => m.id === id);
+    if (!target) return;
+
+    editingId = id;
+    userOverrodeSide = true;
+    document.getElementById('modName').value = target.modName;
+    document.getElementById('side').value = target.side || '未分類';
+    document.getElementById('mcVersion').value = target.mcVersion === 'バージョン未指定' ? '' : target.mcVersion;
+    document.getElementById('loader').value = target.loader;
+    document.getElementById('category').value = target.category || '';
+    document.getElementById('customUrl').value = target.customUrl || '';
+    document.getElementById('dependencies').value = (target.dependencies || []).join(', ');
+    document.getElementById('note').value = target.note || '';
+    document.getElementById('autoHint').textContent = '';
+
+    document.getElementById('formCard').classList.add('editing');
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.textContent = '変更を保存';
+    submitBtn.style.background = 'var(--edit)';
+    document.getElementById('cancelBtn').style.display = 'inline-block';
+
+    onFormChange();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    renderMemos();
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    clearInputs();
+    document.getElementById('formCard').classList.remove('editing');
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.textContent = 'メモを追加';
+    submitBtn.style.background = 'var(--accent)';
+    document.getElementById('cancelBtn').style.display = 'none';
+    renderMemos();
+  }
+
+  function clearInputs() {
+    userOverrodeSide = false;
+    document.getElementById('modName').value = '';
+    document.getElementById('side').value = '自動判定';
+    document.getElementById('category').value = '';
+    document.getElementById('customUrl').value = '';
+    document.getElementById('dependencies').value = '';
+    document.getElementById('note').value = '';
+    document.getElementById('autoHint').textContent = '';
+    document.getElementById('depPreview').style.display = 'none';
+  }
+
+  function deleteMemo(id) {
+    if (!confirm('このメモを削除しますか？')) return;
+    if (editingId === id) cancelEdit();
+    memos = memos.filter(m => m.id !== id);
+    saveMemos();
+    renderMemos();
+  }
+
+  function setSideFilter(side, btnEl) {
+    currentSideFilter = side;
+    document.querySelectorAll('#sideTabs .tab-btn').forEach(b => b.classList.remove('active'));
+    btnEl.classList.add('active');
+    renderMemos();
+  }
+
+  function setStatusFilter(status, btnEl) {
+    currentStatusFilter = status;
+    document.querySelectorAll('#statusTabs .tab-btn').forEach(b => b.classList.remove('active'));
+    btnEl.classList.add('active');
+    renderMemos();
+  }
+
+  function getSideClass(side) {
+    if (side === 'クライアント') return 'side-client';
+    if (side === 'サーバー') return 'side-server';
+    if (side === '両方必須') return 'side-both';
+    return '';
+  }
+
+  function getSideLabel(side) {
+    if (side === 'クライアント') return '💻 クライアント専用';
+    if (side === 'サーバー') return '🖥️ サーバー専用';
+    if (side === '両方必須') return '🔄 両方必須';
+    return '❓ 未分類';
+  }
+
+  function copySingleMemo(id) {
+    const m = memos.find(item => item.id === id);
+    if (!m) return;
+    navigator.clipboard.writeText(formatMemoText(m)).then(() => {
+      alert(`「${m.modName}」のメモをコピーしました！`);
+    });
+  }
+
+  function copyAllText() {
+    if (memos.length === 0) {
+      alert('コピーするメモがありません');
+      return;
+    }
+    const groups = ['クライアント', 'サーバー', '両方必須', '未分類'];
+    let output = [];
+    groups.forEach(g => {
+      const items = memos.filter(m => (m.side || '未分類') === g);
+      if (items.length > 0) {
+        output.push(`=== ${getSideLabel(g)} ===
+` + items.map(formatMemoText).join('
+'));
+      }
+    });
+    navigator.clipboard.writeText(output.join('
+
+')).then(() => {
+      alert('環境別に分類した状態で全メモをコピーしました！');
+    });
+  }
+
+  function formatMemoText(m) {
+    const cat = m.category ? ` / ${m.category}` : '';
+    const starMark = m.starred ? '★ ' : '';
+    const dlMark = m.downloaded ? ' [DL済]' : '';
+    const depsLine = (m.dependencies && m.dependencies.length > 0)
+      ? `
+  📦 前提Mod: ${m.dependencies.join(', ')}`
+      : '';
+    return `・${starMark}${m.modName}${dlMark} (${m.mcVersion} / ${m.loader}${cat})${depsLine}${m.note ? `
+  └ ${m.note}` : ''}`;
+  }
+
+  function generateShareUrl() {
+    if (memos.length === 0) {
+      alert('共有するメモがありません');
+      return;
+    }
+    const jsonStr = JSON.stringify(memos);
+    const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+    const baseUrl = location.href.split('#')[0];
+    const shareUrl = `${baseUrl}#data=${encoded}`;
+
+    document.getElementById('shareUrlInput').value = shareUrl;
+    document.getElementById('shareBox').style.display = 'block';
+  }
+
+  function copyShareUrl() {
+    const input = document.getElementById('shareUrlInput');
+    input.select();
+    navigator.clipboard.writeText(input.value).then(() => {
+      alert('共有URLをコピーしました！');
+    });
+  }
+
+  function isSafeUrl(url) {
+    return /^https?:\/\//i.test((url || '').trim());
+  }
+
+  function renderMemos() {
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    const loaderFilter = document.getElementById('filterLoader').value;
+    const list = document.getElementById('memoList');
+    list.innerHTML = '';
+
+    const filtered = memos.filter(m => {
+      const itemSide = m.side || '未分類';
+      const matchSide = !currentSideFilter || itemSide === currentSideFilter;
+      const matchLoader = !loaderFilter || m.loader === loaderFilter;
+      let matchStatus = true;
+      if (currentStatusFilter === 'starred') matchStatus = Boolean(m.starred);
+      if (currentStatusFilter === 'done') matchStatus = Boolean(m.downloaded);
+      if (currentStatusFilter === 'undone') matchStatus = !m.downloaded;
+
+      const depsStr = (m.dependencies || []).join(' ');
+      const text = `${m.modName} ${m.mcVersion} ${m.category} ${m.note} ${itemSide} ${depsStr}`.toLowerCase();
+      return matchSide && matchLoader && matchStatus && text.includes(query);
+    });
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<p style="color:#888;text-align:center;">該当するメモがありません</p>';
+      return;
+    }
+
+    filtered.forEach(m => {
+      const itemSide = m.side || '未分類';
+      const sideCls = getSideClass(itemSide);
+      const deps = m.dependencies || [];
+      const modrinthUrl = buildModrinthUrl(m.modName, m.mcVersion, m.loader);
+      const curseforgeUrl = buildCurseForgeUrl(m.modName, m.mcVersion);
+      const customLinkHtml = isSafeUrl(m.customUrl)
+        ? `<a class="dl-btn dl-custom" href="${escapeHtml(m.customUrl)}" target="_blank" rel="noopener noreferrer">🔗 指定DLページ</a>`
+        : '';
+
+      const depsHtml = deps.length > 0
+        ? `
+          <div class="deps-box">
+            <div class="deps-title">📦 依存・前提Mod</div>
+            <div class="dep-chips">
+              ${deps.map(dep => {
+                const dModrinth = buildModrinthUrl(dep, m.mcVersion, m.loader);
+                const dCurse = buildCurseForgeUrl(dep, m.mcVersion);
+                const encodedDep = encodeURIComponent(dep);
+                return `
+                  <span class="dep-chip">
+                    <span>${escapeHtml(dep)}</span>
+                    <button class="dep-btn" onclick="addDependencyAsMemo(decodeURIComponent('${encodedDep}'), '${escapeHtml(m.mcVersion)}', '${escapeHtml(m.loader)}')">+追加</button>
+                    <a class="dl-btn dl-modrinth" style="padding:2px 6px;font-size:0.7rem;" href="${dModrinth}" target="_blank" rel="noopener noreferrer">MR</a>
+                    <a class="dl-btn dl-curseforge" style="padding:2px 6px;font-size:0.7rem;" href="${dCurse}" target="_blank" rel="noopener noreferrer">CF</a>
+                  </span>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+      const item = document.createElement('div');
+      item.className = `memo-item ${sideCls}` +
+        (m.downloaded ? ' is-done' : '') +
+        (m.id === editingId ? ' active-edit' : '');
+      item.innerHTML = `
+        <div class="memo-header">
+          <h2 class="memo-title">${escapeHtml(m.modName)}</h2>
+          <div class="card-actions">
+            <button class="star-btn small-btn ${m.starred ? 'active' : ''}" onclick="toggleStar(${m.id})">${m.starred ? '★ お気に入り' : '☆ 星'}</button>
+            <button class="done-btn small-btn ${m.downloaded ? 'active' : ''}" onclick="toggleDownloaded(${m.id})">${m.downloaded ? '✅ DL完了' : '⬜ 未DL'}</button>
+            <button class="secondary small-btn" onclick="copySingleMemo(${m.id})">コピー</button>
+            <button class="edit-btn small-btn" onclick="startEdit(${m.id})">編集</button>
+            <button class="danger small-btn" onclick="deleteMemo(${m.id})">削除</button>
+          </div>
+        </div>
+        <div class="badges">
+          ${m.starred ? '<span class="badge starred">★ お気に入り</span>' : ''}
+          ${m.downloaded ? '<span class="badge done">✅ DL完了</span>' : ''}
+          <span class="badge ${sideCls}">${getSideLabel(itemSide)}</span>
+          <span class="badge">${escapeHtml(m.mcVersion)}</span>
+          <span class="badge loader">${escapeHtml(m.loader)}</span>
+          ${m.category ? `<span class="badge" style="color:#ffd54f;">${escapeHtml(m.category)}</span>` : ''}
+        </div>
+        <p class="memo-body">${escapeHtml(m.note)}</p>
+        ${depsHtml}
+        <div class="dl-links">
+          <a class="dl-btn dl-modrinth" href="${modrinthUrl}" target="_blank" rel="noopener noreferrer">⬇ Modrinthで開く</a>
+          <a class="dl-btn dl-curseforge" href="${curseforgeUrl}" target="_blank" rel="noopener noreferrer">⬇ CurseForgeで開く</a>
+          ${customLinkHtml}
+        </div>
+      `;
+      list.appendChild(item);
+    });
+  }
+
+  function escapeHtml(str) {
+    return (str || '').replace(/[&<>"']/g, s => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[s]));
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(memos, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'mc-mod-memos.json';
+    a.click();
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (Array.isArray(imported)) {
+          if (editingId !== null) cancelEdit();
+          memos = imported.map(normalizeMemo);
+          saveMemos();
+          renderMemos();
+          alert('読み込みが完了しました');
+        }
+      } catch {
+        alert('JSONファイルの形式が正しくありません');
+      }
+    };
+    reader.readAsText(file);
+  }
+</script>
+</body>
+</html>
