@@ -14,6 +14,8 @@
     --edit-hover: #1976d2;
     --share: #8e24aa;
     --share-hover: #7b1fa2;
+    --dep: #00acc1;
+    --dep-hover: #00838f;
     --modrinth: #1bd96a;
     --curseforge: #f16436;
     --text: #f0f0f0;
@@ -102,6 +104,8 @@
   button.secondary:hover { background: #555; }
   button.share-btn { background: var(--share); }
   button.share-btn:hover { background: var(--share-hover); }
+  button.dep-btn { background: var(--dep); padding: 4px 8px; font-size: 0.75rem; }
+  button.dep-btn:hover { background: var(--dep-hover); }
   button.small-btn { padding: 6px 10px; font-size: 0.8rem; }
   button.edit-btn { background: var(--edit); }
   button.edit-btn:hover { background: var(--edit-hover); }
@@ -117,6 +121,17 @@
     margin-top: -6px;
     margin-bottom: 10px;
     min-height: 1.1em;
+    line-height: 1.4;
+  }
+  .dep-preview {
+    background: #1b282c;
+    border: 1px solid #2b4c54;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+    color: #80deea;
+    display: none;
   }
   .tabs {
     display: flex;
@@ -179,6 +194,36 @@
     color: #ddd;
     margin: 0 0 10px 0;
   }
+  .deps-box {
+    background: #212629;
+    border-left: 3px solid var(--dep);
+    border-radius: 4px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 0.82rem;
+  }
+  .deps-title {
+    color: #4dd0e1;
+    font-weight: bold;
+    margin-bottom: 6px;
+  }
+  .dep-chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .dep-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #2d373b;
+    border: 1px solid #3f5259;
+    border-radius: 4px;
+    padding: 3px 8px;
+    color: #e0f7fa;
+    font-size: 0.78rem;
+  }
   .dl-links {
     display: flex;
     gap: 8px;
@@ -197,23 +242,11 @@
     border-radius: 5px;
     color: #111;
   }
-  .dl-modrinth {
-    background: var(--modrinth);
-  }
-  .dl-modrinth:hover {
-    filter: brightness(1.08);
-  }
-  .dl-curseforge {
-    background: var(--curseforge);
-    color: #fff;
-  }
-  .dl-curseforge:hover {
-    filter: brightness(1.08);
-  }
-  .dl-custom {
-    background: #546e7a;
-    color: #fff;
-  }
+  .dl-modrinth { background: var(--modrinth); }
+  .dl-modrinth:hover { filter: brightness(1.08); }
+  .dl-curseforge { background: var(--curseforge); color: #fff; }
+  .dl-curseforge:hover { filter: brightness(1.08); }
+  .dl-custom { background: #546e7a; color: #fff; }
   .toolbar {
     display: flex;
     gap: 8px;
@@ -247,7 +280,7 @@
 <div class="form-card" id="formCard">
   <div class="edit-banner">✏️ メモを編集中...</div>
   <div class="row">
-    <input type="text" id="modName" placeholder="Mod名（例: Sodium / Simple Voice Chat / Spark）" oninput="autoDetectSide()">
+    <input type="text" id="modName" placeholder="Mod名（例: Sodium / Iris / Create / Simple Voice Chat）" oninput="onFormChange()">
   </div>
   <div class="row">
     <select id="side" onchange="userOverrodeSide = true; document.getElementById('autoHint').textContent = '';">
@@ -257,8 +290,8 @@
       <option value="両方必須">🔄 両方必須（Client & Server）</option>
       <option value="未分類">❓ 未分類</option>
     </select>
-    <input type="text" id="mcVersion" placeholder="MCバージョン（例: 1.20.1）">
-    <select id="loader">
+    <input type="text" id="mcVersion" placeholder="MCバージョン（例: 1.20.1）" oninput="onFormChange()">
+    <select id="loader" onchange="onFormChange()">
       <option value="Forge">Forge</option>
       <option value="Fabric">Fabric</option>
       <option value="NeoForge">NeoForge</option>
@@ -267,12 +300,16 @@
     </select>
   </div>
   <div class="auto-hint" id="autoHint"></div>
+  <div class="dep-preview" id="depPreview"></div>
   <div class="row">
-    <input type="text" id="category" placeholder="分類（例: 軽量化 / 影Mod / ボイチャ / 便利系）" oninput="autoDetectSide()">
+    <input type="text" id="category" placeholder="分類（例: 軽量化 / 影Mod / ボイチャ / 便利系）" oninput="onFormChange()">
     <input type="url" id="customUrl" placeholder="固定DLページURL（任意・空欄でも自動検索）">
   </div>
   <div class="row">
-    <textarea id="note" placeholder="前提Mod、Config設定、ポート番号、エラー対策メモなど..." oninput="autoDetectSide()"></textarea>
+    <input type="text" id="dependencies" placeholder="前提・依存Mod（自動検出されますが手動追記も可能・カンマ区切り）">
+  </div>
+  <div class="row">
+    <textarea id="note" placeholder="Config設定、ポート番号、エラー対策メモなど..." oninput="onFormChange()"></textarea>
   </div>
   <div class="form-actions">
     <button id="submitBtn" onclick="saveForm()">メモを追加</button>
@@ -289,7 +326,7 @@
     <button class="tab-btn" onclick="setSideFilter('未分類', this)">❓ 未分類</button>
   </div>
   <div class="row" style="margin-bottom:0;">
-    <input type="text" id="searchInput" placeholder="🔍 Mod名・バージョン・メモ内容で検索..." oninput="renderMemos()">
+    <input type="text" id="searchInput" placeholder="🔍 Mod名・依存Mod・メモ内容で検索..." oninput="renderMemos()">
     <select id="filterLoader" onchange="renderMemos()">
       <option value="">すべてのローダー</option>
       <option value="Forge">Forge</option>
@@ -337,6 +374,58 @@
     '両方', 'both', '前提', 'api', 'ライブラリ', '追加要素', 'ディメンション', 'ボイチャ'
   ];
 
+  // 代表的なModの依存関係ルール
+  const DEPENDENCY_RULES = [
+    { match: ['iris'], loader: 'Fabric', deps: ['Fabric API', 'Sodium', 'Indium'] },
+    { match: ['iris'], loader: 'Quilt', deps: ['Fabric API', 'QSL', 'Sodium', 'Indium'] },
+    { match: ['sodium'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['indium'], loader: 'Fabric', deps: ['Fabric API', 'Sodium'] },
+    { match: ['modmenu', 'mod menu'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['appleskin'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['litematica'], loader: 'Fabric', deps: ['Fabric API', 'MaLiLib'] },
+    { match: ['oculus'], loader: 'Forge', deps: ['Embeddium'] },
+    { match: ['oculus'], loader: 'NeoForge', deps: ['Embeddium'] },
+    { match: ['create'], loader: 'Forge', deps: ['Flywheel'] },
+    { match: ['create'], loader: 'Fabric', deps: ['Fabric API', 'Flywheel'] },
+    { match: ['simple voice chat', 'voice chat'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['twilight forest'], loader: 'Forge', deps: ['Patchouli'] },
+    { match: ['ice and fire'], loader: 'Forge', deps: ['Citadel'] },
+    { match: ["farmer's delight", 'farmers delight'], loader: 'Fabric', deps: ['Fabric API'] },
+    { match: ['botania'], loader: 'Fabric', deps: ['Fabric API', 'Patchouli'] },
+    { match: ['botania'], loader: 'Forge', deps: ['Patchouli', 'Curios API'] }
+  ];
+
+  function detectDependencies(modName, loader, note) {
+    const nameLower = (modName || '').toLowerCase();
+    const noteLower = (note || '').toLowerCase();
+    const found = new Set();
+
+    if (!nameLower.trim()) return [];
+
+    for (const rule of DEPENDENCY_RULES) {
+      const loaderMatch = !rule.loader || rule.loader.toLowerCase() === (loader || '').toLowerCase();
+      if (!loaderMatch) continue;
+      if (rule.match.some(m => nameLower.includes(m))) {
+        rule.deps.forEach(d => found.add(d));
+      }
+    }
+
+    // メモ文中の「前提: 〜」「依存: 〜」の抽出
+    const patterns = /(?:前提|依存|必要|requires?|depends?)\s*[:：]\s*([^\n]+)/gi;
+    let match;
+    while ((match = patterns.exec(noteLower)) !== null) {
+      match[1].split(/[,、/／]/).forEach(part => {
+        const clean = part.trim();
+        if (clean && clean.length <= 30) {
+          found.add(clean);
+        }
+      });
+    }
+
+    // 自分自身のMod名は除外
+    return Array.from(found).filter(d => d.toLowerCase() !== nameLower.trim());
+  }
+
   function detectEnvironment(modName, category, note) {
     const text = `${modName} ${category} ${note}`.toLowerCase();
     if (!text.trim()) return { side: '未分類', reason: '' };
@@ -370,46 +459,65 @@
     return { side: '未分類', reason: '' };
   }
 
-  function autoDetectSide() {
-    if (userOverrodeSide) return;
+  function onFormChange() {
     const modName = document.getElementById('modName').value;
+    const loader = document.getElementById('loader').value;
     const category = document.getElementById('category').value;
     const note = document.getElementById('note').value;
-    const result = detectEnvironment(modName, category, note);
 
     const hintEl = document.getElementById('autoHint');
-    hintEl.textContent = result.reason ? `✨ ${result.reason}` : '';
+    if (!userOverrodeSide) {
+      const envResult = detectEnvironment(modName, category, note);
+      hintEl.textContent = envResult.reason ? `✨ ${envResult.reason}` : '';
+    }
+
+    const autoDeps = detectDependencies(modName, loader, note);
+    const depPreviewEl = document.getElementById('depPreview');
+    if (autoDeps.length > 0) {
+      depPreviewEl.style.display = 'block';
+      depPreviewEl.innerHTML = `📦 検出された依存・前提Mod候補: <strong>${autoDeps.map(escapeHtml).join(', ')}</strong>`;
+    } else {
+      depPreviewEl.style.display = 'none';
+      depPreviewEl.innerHTML = '';
+    }
   }
 
-  function buildModrinthUrl(m) {
-    const q = encodeURIComponent(m.modName);
+  function buildModrinthUrl(queryName, mcVersion, loader) {
     const params = new URLSearchParams();
-    params.set('q', m.modName);
-    if (m.mcVersion && m.mcVersion !== 'バージョン未指定') {
-      params.set('v', m.mcVersion.trim());
+    params.set('q', queryName);
+    if (mcVersion && mcVersion !== 'バージョン未指定') {
+      params.set('v', mcVersion.trim());
     }
-    if (m.loader && m.loader !== 'その他') {
-      params.set('l', m.loader.toLowerCase());
+    if (loader && loader !== 'その他') {
+      params.set('l', loader.toLowerCase());
     }
     return `https://modrinth.com/mods?${params.toString()}`;
   }
 
-  function buildCurseForgeUrl(m) {
+  function buildCurseForgeUrl(queryName, mcVersion) {
     const params = new URLSearchParams();
-    params.set('search', m.modName);
-    if (m.mcVersion && m.mcVersion !== 'バージョン未指定') {
-      params.set('gameVersion', m.mcVersion.trim());
+    params.set('search', queryName);
+    if (mcVersion && mcVersion !== 'バージョン未指定') {
+      params.set('gameVersion', mcVersion.trim());
     }
     return `https://www.curseforge.com/minecraft/search?${params.toString()}`;
   }
 
-  memos = memos.map(m => {
-    if (!m.side) {
-      const detected = detectEnvironment(m.modName, m.category || '', m.note || '');
-      return { ...m, side: detected.side };
-    }
-    return m;
-  });
+  function normalizeMemo(m) {
+    const side = m.side || detectEnvironment(m.modName, m.category || '', m.note || '').side;
+    const autoDeps = detectDependencies(m.modName, m.loader || 'Forge', m.note || '');
+    const manualDeps = Array.isArray(m.manualDeps)
+      ? m.manualDeps
+      : (m.dependencies || '').split(/[,、]/).map(s => s.trim()).filter(Boolean);
+    const combinedDeps = Array.from(new Set([...autoDeps, ...manualDeps]));
+    return {
+      ...m,
+      side,
+      dependencies: combinedDeps
+    };
+  }
+
+  memos = memos.map(normalizeMemo);
   saveMemos();
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -423,8 +531,7 @@
             const existingIds = new Set(memos.map(m => m.id));
             sharedMemos.forEach(sm => {
               if (!existingIds.has(sm.id)) {
-                if (!sm.side) sm.side = detectEnvironment(sm.modName, sm.category || '', sm.note || '').side;
-                memos.push(sm);
+                memos.push(normalizeMemo(sm));
               }
             });
             saveMemos();
@@ -449,6 +556,7 @@
     const loader = document.getElementById('loader').value;
     const category = document.getElementById('category').value.trim();
     const customUrl = document.getElementById('customUrl').value.trim();
+    const depInput = document.getElementById('dependencies').value.trim();
     const note = document.getElementById('note').value.trim();
     let side = document.getElementById('side').value;
 
@@ -461,6 +569,10 @@
       side = detectEnvironment(modName, category, note).side;
     }
 
+    const autoDeps = detectDependencies(modName, loader, note);
+    const inputDeps = depInput.split(/[,、]/).map(s => s.trim()).filter(Boolean);
+    const dependencies = Array.from(new Set([...autoDeps, ...inputDeps]));
+
     if (editingId !== null) {
       const index = memos.findIndex(m => m.id === editingId);
       if (index !== -1) {
@@ -472,6 +584,7 @@
           loader,
           category,
           customUrl,
+          dependencies,
           note
         };
       }
@@ -485,6 +598,7 @@
         loader,
         category,
         customUrl,
+        dependencies,
         note
       });
       clearInputs();
@@ -492,6 +606,34 @@
 
     saveMemos();
     renderMemos();
+  }
+
+  function addDependencyAsMemo(depName, mcVersion, loader) {
+    const exists = memos.some(m =>
+      m.modName.toLowerCase() === depName.toLowerCase() &&
+      m.mcVersion === mcVersion &&
+      m.loader === loader
+    );
+    if (exists) {
+      alert(`「${depName}」はすでにメモ一覧にあります。`);
+      return;
+    }
+    const side = detectEnvironment(depName, '前提Mod', '').side;
+    const newMemo = normalizeMemo({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      modName: depName,
+      side,
+      mcVersion,
+      loader,
+      category: '前提・依存Mod',
+      customUrl: '',
+      dependencies: [],
+      note: '依存関係から自動追加されたMod'
+    });
+    memos.unshift(newMemo);
+    saveMemos();
+    renderMemos();
+    alert(`「${depName}」をメモ一覧に追加しました！`);
   }
 
   function startEdit(id) {
@@ -506,6 +648,7 @@
     document.getElementById('loader').value = target.loader;
     document.getElementById('category').value = target.category || '';
     document.getElementById('customUrl').value = target.customUrl || '';
+    document.getElementById('dependencies').value = (target.dependencies || []).join(', ');
     document.getElementById('note').value = target.note || '';
     document.getElementById('autoHint').textContent = '';
 
@@ -515,6 +658,7 @@
     submitBtn.style.background = 'var(--edit)';
     document.getElementById('cancelBtn').style.display = 'inline-block';
 
+    onFormChange();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     renderMemos();
   }
@@ -536,8 +680,10 @@
     document.getElementById('side').value = '自動判定';
     document.getElementById('category').value = '';
     document.getElementById('customUrl').value = '';
+    document.getElementById('dependencies').value = '';
     document.getElementById('note').value = '';
     document.getElementById('autoHint').textContent = '';
+    document.getElementById('depPreview').style.display = 'none';
   }
 
   function deleteMemo(id) {
@@ -597,7 +743,10 @@
 
   function formatMemoText(m) {
     const cat = m.category ? ` / ${m.category}` : '';
-    return `・${m.modName} (${m.mcVersion} / ${m.loader}${cat})${m.note ? `\n  └ ${m.note}` : ''}`;
+    const depsLine = (m.dependencies && m.dependencies.length > 0)
+      ? `\n  📦 前提Mod: ${m.dependencies.join(', ')}`
+      : '';
+    return `・${m.modName} (${m.mcVersion} / ${m.loader}${cat})${depsLine}${m.note ? `\n  └ ${m.note}` : ''}`;
   }
 
   function generateShareUrl() {
@@ -636,7 +785,8 @@
       const itemSide = m.side || '未分類';
       const matchSide = !currentSideFilter || itemSide === currentSideFilter;
       const matchLoader = !loaderFilter || m.loader === loaderFilter;
-      const text = `${m.modName} ${m.mcVersion} ${m.category} ${m.note} ${itemSide}`.toLowerCase();
+      const depsStr = (m.dependencies || []).join(' ');
+      const text = `${m.modName} ${m.mcVersion} ${m.category} ${m.note} ${itemSide} ${depsStr}`.toLowerCase();
       return matchSide && matchLoader && text.includes(query);
     });
 
@@ -648,10 +798,34 @@
     filtered.forEach(m => {
       const itemSide = m.side || '未分類';
       const sideCls = getSideClass(itemSide);
-      const modrinthUrl = buildModrinthUrl(m);
-      const curseforgeUrl = buildCurseForgeUrl(m);
+      const deps = m.dependencies || [];
+      const modrinthUrl = buildModrinthUrl(m.modName, m.mcVersion, m.loader);
+      const curseforgeUrl = buildCurseForgeUrl(m.modName, m.mcVersion);
       const customLinkHtml = isSafeUrl(m.customUrl)
         ? `<a class="dl-btn dl-custom" href="${escapeHtml(m.customUrl)}" target="_blank" rel="noopener noreferrer">🔗 指定DLページ</a>`
+        : '';
+
+      const depsHtml = deps.length > 0
+        ? `
+          <div class="deps-box">
+            <div class="deps-title">📦 依存・前提Mod</div>
+            <div class="dep-chips">
+              ${deps.map(dep => {
+                const dModrinth = buildModrinthUrl(dep, m.mcVersion, m.loader);
+                const dCurse = buildCurseForgeUrl(dep, m.mcVersion);
+                const encodedDep = encodeURIComponent(dep);
+                return `
+                  <span class="dep-chip">
+                    <span>${escapeHtml(dep)}</span>
+                    <button class="dep-btn" onclick="addDependencyAsMemo(decodeURIComponent('${encodedDep}'), '${escapeHtml(m.mcVersion)}', '${escapeHtml(m.loader)}')">+追加</button>
+                    <a class="dl-btn dl-modrinth" style="padding:2px 6px;font-size:0.7rem;" href="${dModrinth}" target="_blank" rel="noopener noreferrer">MR</a>
+                    <a class="dl-btn dl-curseforge" style="padding:2px 6px;font-size:0.7rem;" href="${dCurse}" target="_blank" rel="noopener noreferrer">CF</a>
+                  </span>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `
         : '';
 
       const item = document.createElement('div');
@@ -672,6 +846,7 @@
           ${m.category ? `<span class="badge" style="color:#ffd54f;">${escapeHtml(m.category)}</span>` : ''}
         </div>
         <p class="memo-body">${escapeHtml(m.note)}</p>
+        ${depsHtml}
         <div class="dl-links">
           <a class="dl-btn dl-modrinth" href="${modrinthUrl}" target="_blank" rel="noopener noreferrer">⬇ Modrinthで開く</a>
           <a class="dl-btn dl-curseforge" href="${curseforgeUrl}" target="_blank" rel="noopener noreferrer">⬇ CurseForgeで開く</a>
@@ -705,10 +880,7 @@
         const imported = JSON.parse(e.target.result);
         if (Array.isArray(imported)) {
           if (editingId !== null) cancelEdit();
-          memos = imported.map(m => ({
-            ...m,
-            side: m.side || detectEnvironment(m.modName, m.category || '', m.note || '').side
-          }));
+          memos = imported.map(normalizeMemo);
           saveMemos();
           renderMemos();
           alert('読み込みが完了しました');
