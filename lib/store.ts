@@ -29,6 +29,7 @@ export function useMemoStore() {
   const [loaded, setLoaded] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saved" | "error">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /* 初回読み込み（ブラウザのみ） */
   useEffect(() => {
@@ -49,8 +50,8 @@ export function useMemoStore() {
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
         setSaveState("saved");
-        const t = setTimeout(() => setSaveState("idle"), 1600);
-        return () => clearTimeout(t);
+        if (stateTimer.current) clearTimeout(stateTimer.current);
+        stateTimer.current = setTimeout(() => setSaveState("idle"), 1600);
       } catch {
         setSaveState("error");
       }
