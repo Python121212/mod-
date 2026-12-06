@@ -36,6 +36,7 @@ function normalizePack(raw: unknown): ModPack | null {
     mcVersion: typeof p.mcVersion === "string" ? p.mcVersion : "",
     loader: (p.loader ?? "fabric") as ModPack["loader"],
     mods,
+    theme: typeof p.theme === "string" ? p.theme : undefined,
     createdAt: typeof p.createdAt === "string" ? p.createdAt : new Date().toISOString(),
     updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : new Date().toISOString(),
   };

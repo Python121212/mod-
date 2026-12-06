@@ -25,6 +25,7 @@ import { ModSearch } from "./curseforge/ModSearch";
 import { ShareDialog, SharedBanner } from "./ShareDialog";
 import { PackList } from "./PackList";
 import { RandomMods } from "./RandomMods";
+import { RandomPackBuilder } from "./RandomPackBuilder";
 import { PackView, newPack } from "./PackView";
 import { PROVIDER_META } from "./curseforge/ProviderBadge";
 import { fetchModDetail, fetchStatus, type ProviderStatus } from "@/lib/api/client";
@@ -96,6 +97,8 @@ export function AppShell() {
   const [tab, setTab] = useState<"mods" | "packs">("mods");
   /** ランダム探索ダイアログ */
   const [randomOpen, setRandomOpen] = useState(false);
+  /** ランダムにMODパックを作るダイアログ */
+  const [randomPackOpen, setRandomPackOpen] = useState(false);
   /** 開いているパック */
   const [openPackId, setOpenPackId] = useState<string | null>(null);
   /** MOD詳細から「パックに追加」を出すとき用 */
@@ -316,6 +319,16 @@ export function AppShell() {
     store.upsertPack(p);
     setOpenPackId(p.id);
     showToast("パックを作成しました");
+  };
+
+  /** 自動生成したパックを保存して開く（MODメモにも保存する） */
+  const createRandomPack = (pack: ModPack, mods: ModEntry[]) => {
+    mods.forEach((m) => store.upsertMod(m));
+    store.upsertPack(pack);
+    setRandomPackOpen(false);
+    setTab("packs");
+    setOpenPackId(pack.id);
+    showToast(`「${pack.name}」を作成しました（${mods.length} MOD）`);
   };
 
   const importFile = async (file: File) => {
@@ -553,7 +566,11 @@ export function AppShell() {
                   MOD を <strong style={{ color: "#4aa5e8" }}>クライアント</strong> /
                   <strong style={{ color: "#6ee86e" }}> 両方</strong> /
                   <strong style={{ color: "#f2c94c" }}> サーバー</strong> に振り分けて管理できます。
+                  テーマ（現代・和風・魔法など）から自動で組むこともできます。
                 </p>
+                <button className="mc-btn mc-btn-sm" onClick={() => setRandomPackOpen(true)} style={{ color: "var(--mc-gold)", borderColor: "rgba(242,201,76,.45)" }}>
+                  <PixelIcon art="dice" size={12} /> ランダムに作る
+                </button>
                 <button className="mc-btn mc-btn-sm mc-btn-primary" onClick={createPack}>
                   ＋ 新しいパック
                 </button>
@@ -763,6 +780,13 @@ export function AppShell() {
           store.upsertMod(entry);
           showToast(`「${entry.name}」をメモに追加しました`);
         }}
+      />
+
+      <RandomPackBuilder
+        open={randomPackOpen}
+        onClose={() => setRandomPackOpen(false)}
+        onCreate={createRandomPack}
+        existing={data.mods}
       />
 
       <RandomMods

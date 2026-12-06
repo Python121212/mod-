@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { PACK_SIDES, type ModEntry, type ModPack, type PackSide } from "@/lib/types";
+import { THEME_ICON, themeLabel, type PackTheme } from "@/lib/random";
+import { useI18n } from "@/lib/i18n";
 import { hexToRgba } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
 import { TimeAgo } from "./TimeAgo";
@@ -32,6 +34,7 @@ export function packBreakdown(pack: ModPack) {
 
 export function PackList({ packs, mods, onOpen, onNew, onDelete, onExport }: Props) {
   const modMap = useMemo(() => new Map(mods.map((m) => [m.id, m])), [mods]);
+  const { locale } = useI18n();
 
   if (packs.length === 0) {
     return (
@@ -77,6 +80,15 @@ export function PackList({ packs, mods, onOpen, onNew, onDelete, onExport }: Pro
                   )}
                   <span style={{ textTransform: "capitalize" }}>{pack.loader}</span>
                   <span>· {total} MOD</span>
+                  {pack.theme && (
+                    <span
+                      className="mc-chip"
+                      style={{ fontSize: 9.5, color: "#ffe9a0", background: "rgba(242,201,76,.12)", display: "inline-flex", gap: 3, alignItems: "center" }}
+                    >
+                      <PixelIcon art={THEME_ICON[pack.theme as PackTheme] ?? "crafting-table"} size={10} />
+                      {themeLabel(pack.theme as PackTheme, locale)}
+                    </span>
+                  )}
                 </div>
               </div>
               <button

@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { ApiError, isProvider, searchProvider } from "@/lib/api/provider";
 import {
   MODRINTH_CATEGORY,
+  PACK_THEMES,
   RANDOM_CATEGORIES,
   RANDOM_VOCAB,
+  THEME_VOCAB,
   detectCategories,
   sample,
+  type PackTheme,
   type RandomCategory,
 } from "@/lib/random";
 import type { ApiProvider, ApiSearchHit } from "@/lib/api/types";
@@ -31,6 +34,11 @@ function isRandomCategory(v: string): v is RandomCategory {
   return (RANDOM_CATEGORIES as string[]).includes(v);
 }
 
+/** 現代・和風など、カテゴリより世界観寄りのテーマ */
+function isTheme(v: string): v is PackTheme {
+  return (PACK_THEMES as string[]).includes(v);
+}
+
 /** カテゴリ判定に使うタグ（Modrinth は categories / CurseForge も categories に寄せる） */
 function tagsOf(hit: ApiSearchHit): string[] {
   return [...hit.categories, ...hit.loaders];
@@ -47,7 +55,14 @@ export async function GET(request: Request) {
   }
 
   const rawCat = url.searchParams.get("category") ?? "any";
-  const category: RandomCategory | "any" = isRandomCategory(rawCat) ? rawCat : "any";
+  /* theme= で「現代」「和風」なども受け付ける（category と同じ枠で扱う） */
+  const rawTheme = url.searchParams.get("theme") ?? "";
+  const theme: PackTheme | null = isTheme(rawTheme) ? rawTheme : null;
+  const category: RandomCategory | "any" = theme
+    ? "any"
+    : isRandomCategory(rawCat)
+      ? rawCat
+      : "any";
   const loader = url.searchParams.get("loader") ?? "any";
   const version = url.searchParams.get("version") ?? "any";
   const count = Math.min(Math.max(Number(url.searchParams.get("count") ?? DEFAULT_COUNT) || DEFAULT_COUNT, 1), 24);
@@ -63,13 +78,18 @@ export async function GET(request: Request) {
 
   /* 語を選ぶ。「すべて」のときはカテゴリを 5 つだけ拾って 1 語ずつ
      （11 カテゴリ全部に投げると遅く、上流APIのレート制限にも触れる） */
-  const pool: RandomCategory[] =
-    category === "any" ? sample(RANDOM_CATEGORIES, 5) : [category];
-
-  const terms: { term: string; cat: RandomCategory }[] = [];
-  for (const cat of pool) {
-    for (const t of sample(RANDOM_VOCAB[cat], category === "any" ? 1 : TERMS_PER_REQUEST)) {
-      terms.push({ term: t, cat });
+  const terms: { term: string; cat: RandomCategory | PackTheme }[] = [];
+  if (theme) {
+    for (const t of sample(THEME_VOCAB[theme], TERMS_PER_REQUEST + 1)) {
+      terms.push({ term: t, cat: theme });
+    }
+  } else {
+    const pool: RandomCategory[] =
+      category === "any" ? sample(RANDOM_CATEGORIES, 5) : [category];
+    for (const cat of pool) {
+      for (const t of sample(RANDOM_VOCAB[cat], category === "any" ? 1 : TERMS_PER_REQUEST)) {
+        terms.push({ term: t, cat });
+      }
     }
   }
 
@@ -78,7 +98,7 @@ export async function GET(request: Request) {
        （CurseForge は categoryId の数値で同じことをしている）。
        対応表に無いカテゴリは API では絞らず、タグ判定だけに任せる。 */
     const apiCategory =
-      category === "any"
+      theme || category === "any"
         ? undefined
         : provider === "modrinth"
           ? MODRINTH_CATEGORY[category]
@@ -125,6 +145,7 @@ export async function GET(request: Request) {
 
     /* 条件一致だけに寄せる（条件が付いているときのみ） */
     const strict =
+      !theme &&
       category !== "any" &&
       unique.filter((c) => c.categories.has(category)).length >= 2;
     if (strict) {
@@ -141,7 +162,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         hits: picked.map((c) => c.hit),
-        category,
+        category: theme ?? category,
         provider,
         terms: terms.map((t) => t.term),
         poolSize: finalPool.length,

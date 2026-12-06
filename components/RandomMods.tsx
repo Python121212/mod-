@@ -5,8 +5,13 @@ import { useI18n } from "@/lib/i18n";
 import { MC_VERSION_GROUPS } from "@/lib/mcversions";
 import { type LoaderId, type ModEntry } from "@/lib/types";
 import {
+  PACK_THEMES,
   RANDOM_CATEGORIES,
+  THEME_ICON,
+  THEME_VOCAB,
   effectiveLoader,
+  themeLabel,
+  type PackTheme,
   pickRandom,
   randomCategoryLabel,
   savedKeys,
@@ -49,6 +54,8 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
   const ja = locale === "ja";
 
   const [category, setCategory] = useState<RandomCategory | "any">("any");
+  /** 世界観テーマ（現代・和風など）。選ぶとカテゴリより優先する */
+  const [theme, setTheme] = useState<PackTheme | null>(null);
   const [loader, setLoader] = useState<LoaderId | "any">(packLoader ?? "any");
   const [version, setVersion] = useState<string>(packVersion || "any");
   const [provider, setProvider] = useState<ApiProvider>("modrinth");
@@ -80,7 +87,7 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
       setError(null);
       try {
         const res: RandomResult = await fetchRandomMods({
-          category,
+          category: theme ?? category,
           provider,
           loader: effectiveLoader(loader),
           version,
@@ -111,7 +118,7 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
         inFlight.current = false;
       }
     },
-    [category, provider, loader, version, ja]
+    [category, theme, provider, loader, version, ja]
   );
 
   /* 開いたとき・条件が変わったときは最初の 1 回を自動で引く */
@@ -122,7 +129,7 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
     setTerms([]);
     void roll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, category, provider, loader, version]);
+  }, [open, category, theme, provider, loader, version]);
 
   /* 表示をクライアント側でもシャッフルして「毎回違う」感を出す */
   const shuffle = useCallback(() => {
@@ -221,18 +228,24 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
             </span>
             <button
               className={`mc-btn mc-btn-sm random-cat ${category === "any" ? "mc-btn-primary" : ""}`}
-              onClick={() => setCategory("any")}
+              onClick={() => {
+                setTheme(null);
+                setCategory("any");
+              }}
               aria-pressed={category === "any"}
             >
               <PixelIcon art="crafting-table" size={12} /> {ja ? "すべて" : "Any"}
             </button>
             {RANDOM_CATEGORIES.map((c) => {
-              const on = category === c;
+              const on = !theme && category === c;
               return (
                 <button
                   key={c}
                   className="mc-btn mc-btn-sm random-cat"
-                  onClick={() => setCategory(on ? "any" : c)}
+                  onClick={() => {
+                    setTheme(null);
+                    setCategory(on ? "any" : c);
+                  }}
                   aria-pressed={on}
                   style={on ? { background: "var(--mc-accent)", borderColor: "var(--mc-accent)", color: "#0b0d12" } : undefined}
                 >
@@ -240,6 +253,34 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
                 </button>
               );
             })}
+          </div>
+
+          {/* 世界観テーマ（現代・和風・中世・宇宙・ホラー・サバイバル） */}
+          <div className="random-cats" style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: 11.5, color: "var(--mc-dim)", marginRight: 2 }}>
+              {ja ? "世界観:" : "Vibe:"}
+            </span>
+            {PACK_THEMES.filter((t) =>
+              ["modern", "japanese", "medieval", "space", "horror", "survival"].includes(t)
+            ).map((t) => {
+              const on = theme === t;
+              return (
+                <button
+                  key={t}
+                  className="mc-btn mc-btn-sm random-cat"
+                  onClick={() => setTheme(on ? null : t)}
+                  aria-pressed={on}
+                  style={on ? { background: "#7a5bd6", borderColor: "#7a5bd6", color: "#fff" } : undefined}
+                >
+                  <PixelIcon art={THEME_ICON[t] ?? "cobblestone"} size={12} /> {themeLabel(t, locale)}
+                </button>
+              );
+            })}
+            {theme && (
+              <button className="mc-btn mc-btn-sm mc-btn-ghost" onClick={() => setTheme(null)}>
+                ✕ {ja ? "解除" : "Clear"}
+              </button>
+            )}
           </div>
 
           {/* ローダー / バージョン / プロバイダ */}
@@ -334,6 +375,13 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
               </span>
             )}
           </div>
+
+          {theme && (
+            <div style={{ fontSize: 11.5, color: "#c9b6ff" }}>
+              {ja ? `「${themeLabel(theme, "ja")}」の雰囲気で抽選中: ` : `Rolling on the ${themeLabel(theme, "en")} theme: `}
+              {THEME_VOCAB[theme].slice(0, 5).join(" / ")}
+            </div>
+          )}
 
           {terms.length > 0 && (
             <div style={{ fontSize: 11, color: "var(--mc-dim)", display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>

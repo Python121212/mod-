@@ -202,6 +202,179 @@ export const RANDOM_CATEGORIES: RandomCategory[] = [
 ];
 
 /* ------------------------------------------------------------------ */
+/* パックのテーマ                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * パックを組むときの「テーマ」。カテゴリより少し世界観寄りで、
+ * 現代・和風・中世・宇宙・ホラー・サバイバルは検索語で表現する。
+ */
+export type PackTheme =
+  | RandomCategory
+  | "modern"
+  | "japanese"
+  | "medieval"
+  | "space"
+  | "horror"
+  | "survival";
+
+export const PACK_THEMES: PackTheme[] = [
+  "modern",
+  "japanese",
+  "medieval",
+  "magic",
+  "tech",
+  "space",
+  "mobs",
+  "food",
+  "world",
+  "decoration",
+  "adventure",
+  "horror",
+  "survival",
+  "optimization",
+  "qol",
+];
+
+export const THEME_LABEL: Record<PackTheme, { ja: string; en: string }> = {
+  modern: { ja: "現代・都市", en: "Modern" },
+  japanese: { ja: "和風", en: "Japanese" },
+  medieval: { ja: "中世", en: "Medieval" },
+  magic: { ja: "魔法・ファンタジー", en: "Magic" },
+  tech: { ja: "工業・テック", en: "Tech" },
+  space: { ja: "宇宙・SF", en: "Space" },
+  mobs: { ja: "モブ・生物", en: "Mobs" },
+  food: { ja: "食べ物・農業", en: "Food" },
+  world: { ja: "ワールド生成", en: "Worldgen" },
+  decoration: { ja: "建築・家具", en: "Building" },
+  adventure: { ja: "冒険・ダンジョン", en: "Adventure" },
+  horror: { ja: "ホラー", en: "Horror" },
+  survival: { ja: "サバイバル", en: "Survival" },
+  optimization: { ja: "軽量化", en: "Performance" },
+  qol: { ja: "QoL・便利", en: "QoL" },
+  shader: { ja: "シェーダー", en: "Shaders" },
+  misc: { ja: "ごちゃ混ぜ", en: "Mixed" },
+};
+
+/** テーマごとの検索語。どのテーマでも「その雰囲気のMOD」が当たる語を選ぶ */
+export const THEME_VOCAB: Record<PackTheme, string[]> = {
+  ...RANDOM_VOCAB,
+  modern: [
+    "modern",
+    "city",
+    "furniture",
+    "vehicle",
+    "car",
+    "road",
+    "traffic",
+    "appliance",
+    "computer",
+    "phone",
+    "elevator",
+    "streetlight",
+    "urban",
+    "machinery",
+    "electronics",
+  ],
+  japanese: [
+    "japanese",
+    "sakura",
+    "shrine",
+    "torii",
+    "tatami",
+    "onsen",
+    "katana",
+    "kimono",
+    "bamboo",
+    "sushi",
+    "wa-style",
+    "zen",
+  ],
+  medieval: [
+    "medieval",
+    "castle",
+    "knight",
+    "village",
+    "blacksmith",
+    "tavern",
+    "kingdom",
+    "siege",
+    "cannon",
+    "sword",
+    "armor",
+    "banner",
+  ],
+  space: [
+    "space",
+    "rocket",
+    "planet",
+    "moon",
+    "galaxy",
+    "asteroid",
+    "spaceship",
+    "mars",
+    "satellite",
+    "oxygen",
+    "orbit",
+    "alien",
+  ],
+  horror: [
+    "horror",
+    "scary",
+    "darkness",
+    "nightmare",
+    "ghost",
+    "zombie",
+    "creepy",
+    "monster",
+    "blood",
+    "fear",
+    "haunted",
+    "stalker",
+  ],
+  survival: [
+    "survival",
+    "thirst",
+    "temperature",
+    "campfire",
+    "shelter",
+    "hunting",
+    "fishing",
+    "disease",
+    "seasons",
+    "camping",
+    "hardcore",
+    "backpack",
+  ],
+};
+
+/** テーマの表示名 */
+export function themeLabel(id: PackTheme, locale: "ja" | "en"): string {
+  return THEME_LABEL[id]?.[locale] ?? id;
+}
+
+/** テーマのアイコン（ピクセルアートID） */
+export const THEME_ICON: Record<PackTheme, string> = {
+  modern: "elevator",
+  japanese: "torii",
+  medieval: "sword",
+  magic: "ender-pearl",
+  tech: "furnace",
+  space: "rocket",
+  mobs: "chicken",
+  food: "apple",
+  world: "oak-log",
+  decoration: "plank",
+  adventure: "diamond",
+  horror: "skull",
+  survival: "campfire",
+  optimization: "grass-block",
+  qol: "comparator",
+  shader: "shader",
+  misc: "crafting-table",
+};
+
+/* ------------------------------------------------------------------ */
 /* 乱数（テストしやすいように外から差し替えられる）                     */
 /* ------------------------------------------------------------------ */
 

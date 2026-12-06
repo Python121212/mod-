@@ -309,6 +309,96 @@ export const ITEM_ART: Record<string, PixelArt> = {
       "..dddd..",
     ],
   },
+  /** 鳥居（和風テーマ） */
+  "torii": {
+    size: 8,
+    palette: { a: "#e0503f", b: "#8f2b20", c: "#3b3f47" },
+    rows: [
+      "aaaaaaaa",
+      "abbbbbba",
+      ".aaaaaa.",
+      "a.aaaa.a",
+      "a.aaaa.a",
+      ".a.aa.a.",
+      ".a.aa.a.",
+      ".a.aa.a.",
+    ],
+  },
+  /** ビル（現代テーマ） */
+  "elevator": {
+    size: 8,
+    palette: { a: "#8b93a3", b: "#5b6270", c: "#ffe27a", d: "#2b303a" },
+    rows: [
+      "aabbaabb",
+      "acdbacdb",
+      "acdbacdb",
+      "aabbaabb",
+      "acdbacdb",
+      "acdbacdb",
+      "aabbaabb",
+      "dddddddd",
+    ],
+  },
+  /** 剣（中世テーマ） */
+  "sword": {
+    size: 8,
+    palette: { a: "#e6ebf3", b: "#9aa3b2", c: "#8a5a2b", d: "#c9a24a" },
+    rows: [
+      "......ab",
+      ".....aba",
+      "....aba.",
+      "...aba..",
+      "d.aba...",
+      ".dda....",
+      ".c.dd...",
+      "c...d...",
+    ],
+  },
+  /** ロケット（宇宙テーマ） */
+  "rocket": {
+    size: 8,
+    palette: { a: "#e6ebf3", b: "#9aa3b2", c: "#ff7a3d", d: "#4aa5e8" },
+    rows: [
+      "...aa...",
+      "..aaaa..",
+      "..adda..",
+      "..adda..",
+      "..aaaa..",
+      ".aaaaaa.",
+      ".b.aa.b.",
+      "...cc...",
+    ],
+  },
+  /** ドクロ（ホラーテーマ） */
+  "skull": {
+    size: 8,
+    palette: { a: "#e9edf2", b: "#b9c0ca", c: "#20242b" },
+    rows: [
+      "..aaaa..",
+      ".aaaaaa.",
+      "aaccccaa",
+      ".acccca.",
+      ".aaaaaa.",
+      "..abba..",
+      "..baab..",
+      "..bbbb..",
+    ],
+  },
+  /** 焚き火（サバイバルテーマ） */
+  "campfire": {
+    size: 8,
+    palette: { a: "#ffcf5a", b: "#ff8a2c", c: "#8a5a2b", d: "#5e3c1c" },
+    rows: [
+      "....a...",
+      "...aba..",
+      "..abba..",
+      "..abba..",
+      ".abbbba.",
+      "c.dddd.c",
+      "c.dddd.c",
+      "cc.dd.cc",
+    ],
+  },
   /** サイコロ（ランダム探索用） */
   "dice": {
     size: 8,

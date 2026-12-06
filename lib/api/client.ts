@@ -116,3 +116,35 @@ export async function fetchRandomMods(params: {
   }
   return getJson<RandomResult>(`/api/mc/random?${qs.toString()}`, params.signal);
 }
+
+export type RandomPackResult = {
+  theme: string;
+  provider: ApiProvider;
+  loader: string;
+  version: string;
+  terms: string[];
+  hits: ApiSearchHit[];
+  /** ローダー/バージョン条件に合った件数 */
+  fitCount: number;
+};
+
+/** テーマから MOD パックを丸ごと自動生成する */
+export async function fetchRandomPack(params: {
+  theme: string;
+  provider: ApiProvider;
+  loader?: string;
+  version?: string;
+  size?: number;
+  exclude?: string[];
+  signal?: AbortSignal;
+}): Promise<RandomPackResult> {
+  const qs = new URLSearchParams({
+    provider: params.provider,
+    theme: params.theme,
+    size: String(params.size ?? 12),
+  });
+  if (params.loader && params.loader !== "any") qs.set("loader", params.loader);
+  if (params.version && params.version !== "any") qs.set("version", params.version);
+  if (params.exclude?.length) qs.set("exclude", params.exclude.slice(-60).join(","));
+  return getJson<RandomPackResult>(`/api/mc/pack/random?${qs.toString()}`, params.signal);
+}

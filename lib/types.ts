@@ -126,6 +126,8 @@ export type ModPack = {
   /** 想定ローダー */
   loader: LoaderId;
   mods: PackMod[];
+  /** テーマ（現代・和風・魔法など。自動生成パックの由来表示に使う） */
+  theme?: string;
   createdAt: string;
   updatedAt: string;
 };
