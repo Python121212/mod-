@@ -1295,3 +1295,35 @@ hr,
   white-space: nowrap;
   max-width: 100%;
 }
+
+/* ---------- パックに追加: スマホのランダム条件 ----------
+   種類ボタンを 11 個折り返すと条件エリアが画面を埋め、結果リスト（flex:1）が
+   高さ 0 に潰れて検索結果が見えなくなる。条件エリアに上限＋内部スクロールを
+   与え、結果リストには最低高さを確保する。 */
+@media (max-width: 640px) {
+  /* 横スクロール（overflow-x:auto）にすると overflow-y が auto 扱いになり
+     行の高さが潰れたため、折り返しのままボタンを小さくして行数を抑える */
+  .pack-search-modes {
+    gap: 4px !important;
+  }
+  .pack-search-modes .mc-btn-sm {
+    padding: 3px 6px !important;
+    font-size: 10.5px !important;
+    line-height: 1.25 !important;
+  }
+  .pack-search-modes .random-cat {
+    padding: 3px 6px !important;
+    font-size: 10.5px !important;
+  }
+  /* 条件エリアは画面の 1/3 程度まで。超えた分はここでスクロールさせる */
+  .pack-add-cond {
+    max-height: 34vh !important;
+    overflow-y: auto !important;
+    flex: 0 0 auto !important;
+  }
+  /* スマホでも結果は最低 150px は見えるように残し、余りは伸ばす */
+  .pack-add-results {
+    min-height: 150px !important;
+    flex: 1 1 auto !important;
+  }
+}

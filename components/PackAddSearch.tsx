@@ -110,6 +110,8 @@ export function PackAddSearch({
   const [showSuggest, setShowSuggest] = useState(false);
   const [activeSuggest, setActiveSuggest] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** 結果リスト（「結果を見る」でスクロールする先用） */
+  const resultsRef = useRef<HTMLDivElement>(null);
   const reqRef = useRef<AbortController | null>(null);
   const debouncedQ = useDebounced(q, 320);
 
@@ -478,13 +480,20 @@ export function PackAddSearch({
           </button>
         </div>
 
-        {/* 検索 + 追加先 */}
+        {/* 検索 + 追加先
+            狭い画面ではボタンが折り返して縦に伸びるため、この箱自体を
+            スクロール可能な最大高さ付きにする（結果リストが潰れるのを防ぐ） */}
         <div
+          className="pack-add-cond mc-scroll"
           style={{
             padding: "10px 14px",
             display: "grid",
             gap: 8,
             borderBottom: "1px solid var(--mc-line-soft)",
+            // 条件は縮めない（縮むと中身が読めなくなる）。上限超えは内部スクロール
+            flex: "0 0 auto",
+            maxHeight: "min(46vh, 400px)",
+            overflowY: "auto",
           }}
         >
           {/* パックのバージョン / ローダーに合わせる */}
@@ -493,9 +502,9 @@ export function PackAddSearch({
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 8,
+                gap: randomMode ? 5 : 8,
                 flexWrap: "wrap",
-                padding: "7px 10px",
+                padding: randomMode ? "5px 8px" : "7px 10px",
                 border: `1px solid ${matchPack ? "rgba(94,230,94,.45)" : "var(--mc-line)"}`,
                 background: matchPack ? "rgba(94,230,94,.08)" : "rgba(255,255,255,.02)",
                 fontSize: 12,
@@ -558,11 +567,12 @@ export function PackAddSearch({
                   </option>
                 ))}
               </select>
-              <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
-                {matchPack
-                  ? "合わない MOD は下に「非対応」と出ます"
-                  : "条件を変えて検索中"}
-              </span>
+              {/* ランダム時は説明を省いて 1 行節約（結果の高さを確保する） */}
+              {!randomMode && (
+                <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
+                  {matchPack ? "合わない MOD は下に「非対応」と出ます" : "条件を変えて検索中"}
+                </span>
+              )}
             </div>
           )}
 
@@ -588,7 +598,7 @@ export function PackAddSearch({
             </button>
             {randomMode && (
               <>
-                <span style={{ fontSize: 11, color: "var(--mc-dim)", marginLeft: 2 }}>種類:</span>
+                {/* 種類ラベルは省スペースのため非表示（チップ自体で自明） */}
                 <button
                   className={`mc-btn mc-btn-sm random-cat ${randomCat === "any" ? "mc-btn-primary" : ""}`}
                   onClick={() => {
@@ -625,15 +635,28 @@ export function PackAddSearch({
           </div>
 
           {randomMode && (
-            <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11, color: "var(--mc-dim)" }}>
-              {matchPack && canMatchPack ? (
-                <span>
-                  パックの条件（{packVersion || "Ver自由"} / {packLoader || "自由"}）で抽選中 — そのまま追加できます
-                </span>
-              ) : (
-                <span>条件なしで抽選中 — パックに合うかは各行の表示で確認できます</span>
-              )}
-              {randomError && <span style={{ color: "#ffb3a8" }}>{randomError}</span>}
+            <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 11, color: "var(--mc-dim)", flexWrap: "wrap" }}>
+              <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+                {matchPack && canMatchPack
+                  ? `パックの条件（${packVersion || "Ver自由"} / ${packLoader || "自由"}）で抽選中 — そのまま追加できます`
+                  : "条件なしで抽選中"}
+                {randomHits.length > 0 && (
+                  <strong style={{ color: "var(--mc-accent)" }}> ・{randomHits.length} 件</strong>
+                )}
+                {randomLoading && " ・抽選中…"}
+              </span>
+              <button
+                type="button"
+                className="mc-btn mc-btn-sm mc-btn-ghost"
+                onClick={() => {
+                  /* 条件が多くて結果が下に隠れていても 1 タップで見えるように */
+                  resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                style={{ fontSize: 10.5, flex: "0 0 auto", padding: "2px 7px" }}
+              >
+                ↓ 結果へ
+              </button>
+              {randomError && <span style={{ color: "#ffb3a8", flex: "1 1 100%" }}>{randomError}</span>}
             </div>
           )}
 
@@ -834,27 +857,30 @@ export function PackAddSearch({
                 );
               })}
 
-            {autoSide && (
+            {autoSide && !randomMode && (
               <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>
                 各MODの配布元情報・名前・説明から判定します
               </span>
             )}
             <div style={{ flex: 1 }} />
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-              style={{ width: "auto", fontSize: 12, padding: "3px 8px" }}
-              aria-label="並び順"
-            >
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            {/* 並び順は名前検索のときだけ（ランダム結果には効かないので隠す） */}
+            {!randomMode && (
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                style={{ width: "auto", fontSize: 12, padding: "3px 8px" }}
+                aria-label="並び順"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          {!q && !result && (
+          {!q && !result && !randomMode && (
             <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
               <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>よく検索される:</span>
               {QUICK.map((qq) => (
@@ -906,8 +932,21 @@ export function PackAddSearch({
           )}
         </div>
 
-        {/* 結果 */}
-        <div className="mc-scroll" style={{ flex: 1, overflowY: "auto", padding: 10, display: "grid", gap: 6, alignContent: "start" }}>
+        {/* 結果（条件が多いときでも必ず見えるよう最低高さを確保） */}
+        <div
+          ref={resultsRef}
+          className="mc-scroll pack-add-results"
+          style={{
+            /* 余りを受け取り、足りなければ縮む。ただし最低 170px は残す */
+            flex: "1 1 auto",
+            minHeight: 170,
+            overflowY: "auto",
+            padding: 10,
+            display: "grid",
+            gap: 6,
+            alignContent: "start",
+          }}
+        >
           {!loading && !result && !randomMode && (
             <div style={{ padding: "32px 18px", textAlign: "center", color: "var(--mc-dim)", display: "grid", gap: 6, justifyItems: "center" }}>
               <PixelIcon art="crafting-table" size={38} />
