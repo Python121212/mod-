@@ -11,7 +11,7 @@ export async function GET() {
     {
       status: providerStatus(),
       endpoints: {
-        modrinth: getBase("MODRINTH_API_BASE", "https://api.modrinth.com/v2"),
+        modrinth: getBase("MODRINTH_API_BASE", "https://api.modrinth.com").replace(/\/v2\/?$/, "") + "/v2",
         curseforge: getBase("CURSEFORGE_API_BASE", "https://api.curseforge.com/v1"),
       },
       time: new Date().toISOString(),
