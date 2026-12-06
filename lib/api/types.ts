@@ -52,8 +52,15 @@ export type ApiVersion = {
   dependencies: ApiDependency[];
 };
 
+/** MODが動く環境（Modrinth の client_side / server_side） */
+export type ApiSideSupport = "required" | "optional" | "unsupported" | "unknown";
+
 export type ApiModDetail = ApiSearchHit & {
   bodyText: string;
+  /** クライアント側での要否（Modrinthのみ。CurseForgeは undefined） */
+  clientSide?: ApiSideSupport;
+  /** サーバー側での要否（Modrinthのみ。CurseForgeは undefined） */
+  serverSide?: ApiSideSupport;
   sourceUrl: string | null;
   issuesUrl: string | null;
   wikiUrl: string | null;

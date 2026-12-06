@@ -14,6 +14,7 @@ import { MC_VERSION_GROUPS } from "@/lib/mcversions";
 import { useDebounced } from "@/lib/useDebounced";
 import { LOADERS, PACK_SIDES, type LoaderId, type ModEntry, type PackSide } from "@/lib/types";
 import { detailToEntry } from "@/lib/api/toEntry";
+import { guessPackSide, AUTO_SIDE_LABEL, type SideGuess } from "@/lib/autoSide";
 import { hexToRgba } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
 import { ProviderBadge, PROVIDER_META } from "./curseforge/ProviderBadge";
@@ -35,6 +36,8 @@ type Props = {
   packModIds: string[];
   /** 既定の導入先 */
   defaultSide?: PackSide;
+  /** 追加先を自動判定する（既定 ON） */
+  autoSide?: boolean;
 };
 
 const SORT_OPTIONS = [
@@ -57,6 +60,7 @@ export function PackAddSearch({
   existingModIds,
   packModIds,
   defaultSide = "both",
+  autoSide: autoSideDefault = true,
 }: Props) {
   const [provider, setProvider] = useState<ApiProvider>("modrinth");
   const [q, setQ] = useState("");
@@ -68,6 +72,9 @@ export function PackAddSearch({
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
   const [status, setStatus] = useState<ProviderStatus | null>(null);
   const [side, setSide] = useState<PackSide>(defaultSide);
+  const [autoSide, setAutoSide] = useState<boolean>(autoSideDefault);
+  /** 直近の自動判定結果（行ごとに表示する） */
+  const [guesses, setGuesses] = useState<Record<string, SideGuess>>({});
   const [added, setAdded] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<
@@ -127,12 +134,14 @@ export function PackAddSearch({
     setSuggestions([]);
     setAdded([]);
     setSide(defaultSide);
+    setAutoSide(autoSideDefault);
+    setGuesses({});
     const ctrl = new AbortController();
     fetchStatus(ctrl.signal)
       .then(setStatus)
       .catch(() => setStatus(null));
     return () => ctrl.abort();
-  }, [open, defaultSide]);
+  }, [open, defaultSide, autoSideDefault]);
 
   /* プロバイダ切替時は結果だけクリア（検索語は残す） */
   useEffect(() => {
@@ -179,8 +188,10 @@ export function PackAddSearch({
     try {
       /* 詳細を取得してメモへ変換 → パックへ */
       let entry: ModEntry;
+      let detail: Awaited<ReturnType<typeof fetchModDetail>> | null = null;
       try {
         const d = await fetchModDetail(hit.provider, hit.id);
+        detail = d;
         entry = detailToEntry(d, {
           installed: side !== "server",
           summary: (d.description || hit.description).slice(0, 160),
@@ -211,7 +222,23 @@ export function PackAddSearch({
           updatedAt: nowIso,
         };
       }
-      onAdd(entry, side);
+      /* 追加先を決める：自動判定ONなら MOD の情報から推定する */
+      let finalSide: PackSide = side;
+      if (autoSide) {
+        const guess = guessPackSide({
+          provider: hit.provider,
+          modId: entry.modId,
+          title: entry.name,
+          summary: entry.summary,
+          tags: entry.tags,
+          category: entry.category,
+          clientSide: detail?.clientSide ?? null,
+          serverSide: detail?.serverSide ?? null,
+        });
+        finalSide = guess.side;
+        setGuesses((prev) => ({ ...prev, [hit.slug]: guess }));
+      }
+      onAdd(entry, finalSide);
       setAdded((prev) => [...prev, hit.slug]);
     } finally {
       setBusyId(null);
@@ -502,28 +529,46 @@ export function PackAddSearch({
             )}
           </div>
 
-          {/* 追加先セレクタ（最重要） */}
+          {/* 追加先: 自動 / 手動 */}
           <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
             <span style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>追加先:</span>
-            {PACK_SIDES.map((s) => {
-              const on = side === s.id;
-              return (
-                <button
-                  key={s.id}
-                  className="mc-btn mc-btn-sm"
-                  onClick={() => setSide(s.id)}
-                  aria-pressed={on}
-                  title={s.desc}
-                  style={
-                    on
-                      ? { background: SIDE_COLOR[s.id], borderColor: SIDE_COLOR[s.id], color: "#0b0d12", fontWeight: 700 }
-                      : { color: SIDE_COLOR[s.id], borderColor: hexToRgba(SIDE_COLOR[s.id], 0.3) }
-                  }
-                >
-                  {s.short}
-                </button>
-              );
-            })}
+
+            <button
+              className={`mc-btn mc-btn-sm ${autoSide ? "mc-btn-primary" : ""}`}
+              onClick={() => setAutoSide((v) => !v)}
+              aria-pressed={autoSide}
+              title="MODの情報からクライアント/両方/サーバーを自動で判定します"
+              style={{ fontSize: 11 }}
+            >
+              ✨ 自動
+            </button>
+
+            {!autoSide &&
+              PACK_SIDES.map((s) => {
+                const on = side === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    className="mc-btn mc-btn-sm"
+                    onClick={() => setSide(s.id)}
+                    aria-pressed={on}
+                    title={s.desc}
+                    style={
+                      on
+                        ? { background: SIDE_COLOR[s.id], borderColor: SIDE_COLOR[s.id], color: "#0b0d12", fontWeight: 700 }
+                        : { color: SIDE_COLOR[s.id], borderColor: hexToRgba(SIDE_COLOR[s.id], 0.3) }
+                    }
+                  >
+                    {s.short}
+                  </button>
+                );
+              })}
+
+            {autoSide && (
+              <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>
+                各MODの配布元情報・名前・説明から判定します
+              </span>
+            )}
             <div style={{ flex: 1 }} />
             <select
               value={loader}
@@ -714,6 +759,19 @@ export function PackAddSearch({
                         メモ済
                       </span>
                     )}
+                    {autoSide && guesses[hit.slug] && (
+                      <span
+                        className="mc-chip"
+                        title={guesses[hit.slug].reason}
+                        style={{
+                          fontSize: 9,
+                          color: SIDE_COLOR[guesses[hit.slug].side],
+                          background: hexToRgba(SIDE_COLOR[guesses[hit.slug].side], 0.12),
+                        }}
+                      >
+                        ✨ {AUTO_SIDE_LABEL[guesses[hit.slug].side]}に追加済
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: 11.5, color: "var(--mc-muted)", marginTop: 1 }} className="line-clamp-1">
                     {hit.description}
@@ -732,7 +790,7 @@ export function PackAddSearch({
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 3, flexShrink: 0 }}>
-                  {PACK_SIDES.filter((s) => s.id === side).map((s) => (
+                  {(autoSide ? [PACK_SIDES.find((s) => s.id === side)!] : PACK_SIDES.filter((s) => s.id === side)).map((s) => (
                     <button
                       key={s.id}
                       className="mc-btn mc-btn-sm"
@@ -750,7 +808,9 @@ export function PackAddSearch({
                         ? "追加中…"
                         : alreadyInPack
                           ? "✓ パック内"
-                          : `＋ ${s.short}へ`}
+                          : autoSide
+                            ? "＋ 自動で追加"
+                            : `＋ ${s.short}へ`}
                     </button>
                   ))}
                   {alreadyAdded && !alreadyInPack && (

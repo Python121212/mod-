@@ -14,6 +14,8 @@ import { hexToRgba, uid } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
 import { PackAddSearch } from "./PackAddSearch";
 import { PackDownload } from "./PackDownload";
+import { guessPackSide } from "@/lib/autoSide";
+import { detectProvider } from "./ModCard";
 
 const SIDE_COLOR: Record<PackSide, string> = {
   client: "#4aa5e8",
@@ -355,20 +357,46 @@ export function PackView({
                 >
                   <span style={{ flex: 1, minWidth: 120, fontSize: 12.5, fontWeight: 700 }}>{m.name}</span>
                   <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>{m.modId}</span>
+                  {(() => {
+                    /* メモの情報から追加先を自動判定 */
+                    const g = guessPackSide({
+                      provider: detectProvider(m.links) ?? undefined,
+                      modId: m.modId,
+                      title: m.name,
+                      summary: m.summary,
+                      tags: m.tags,
+                      category: m.category,
+                    });
+                    return (
+                      <button
+                        className="mc-btn mc-btn-sm"
+                        onClick={() => onAddModToPack(m.id, g.side)}
+                        style={{
+                          fontSize: 10.5,
+                          padding: "2px 7px",
+                          color: SIDE_COLOR[g.side],
+                          borderColor: hexToRgba(SIDE_COLOR[g.side], 0.5),
+                          background: hexToRgba(SIDE_COLOR[g.side], 0.12),
+                        }}
+                        title={`自動判定: ${g.reason}`}
+                      >
+                        ✨ {PACK_SIDES.find((s) => s.id === g.side)?.short}へ
+                      </button>
+                    );
+                  })()}
                   {PACK_SIDES.map((s) => (
                     <button
                       key={s.id}
                       className="mc-btn mc-btn-sm"
                       onClick={() => onAddModToPack(m.id, s.id)}
                       style={{
-                        fontSize: 10.5,
-                        padding: "2px 7px",
-                        color: SIDE_COLOR[s.id],
-                        borderColor: hexToRgba(SIDE_COLOR[s.id], 0.35),
+                        fontSize: 10, padding: "2px 5px",
+                        color: "var(--mc-dim)",
+                        borderColor: "var(--mc-line-soft)",
                       }}
                       title={`${s.short}として追加`}
                     >
-                      ＋ {s.short}
+                      {s.short.slice(0, 2)}
                     </button>
                   ))}
                 </div>

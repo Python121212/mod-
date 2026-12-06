@@ -91,6 +91,22 @@ CurseForge はキーを**エンドポイント単位で承認**します。キ�
 | dependencies(type=incompatible) | 競合・注意 |
 | body / description | 詳細メモ（先頭3,000文字）＋ DL数・更新日・ライセンス |
 | リンク | Modrinth/CurseForge・Source・Issues・Wiki |
+| client_side / server_side | **追加先の自動判定**（下記） |
+
+### 追加先（クライアント / 両方 / サーバー）の自動判定
+
+MOD をパックへ入れるとき、追加先を毎回選ばなくても済むように `lib/autoSide.ts` が自動で判定します。
+
+| 優先 | 手掛かり | 例 |
+| --- | --- | --- |
+| 1 | Modrinth の `client_side` / `server_side` | `required`+`unsupported` → クライアント専用、`unsupported`+`required` → サーバー専用、両方動く → 両方 |
+| 2 | 定番MODの既知リスト | Sodium / Iris / JEI → クライアント、Chunky / LuckPerms / spark → サーバー、Create / Fabric API → 両方 |
+| 3 | 名前・説明のキーワード | shaders / HUD / minimap → クライアント、server / anticheat / permissions → サーバー、mob / biome / world → 両方 |
+| 4 | カテゴリ | シェーダー・最適化 → クライアント、ライブラリ → 両方 |
+| 5 | 判断材料なし | 両方（安全側） |
+
+CurseForge はサイド情報を返さないため、2〜4 の手掛かりで判定します。
+判定結果は「✨ 自動」ボタンとして表示され、必要なら手動で上書きできます。
 
 ## 主な機能
 

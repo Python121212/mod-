@@ -8,6 +8,7 @@ import { PixelIcon } from "./PixelIcon";
 import { CategoryChip, LoaderChip, VersionChip } from "./Chips";
 import { ProviderBadge } from "./curseforge/ProviderBadge";
 import { detectProvider } from "./ModCard";
+import { guessPackSide } from "@/lib/autoSide";
 
 type Props = {
   mod: ModEntry | null;
@@ -517,37 +518,67 @@ export function ModDetail({
                   }}
                 >
                   <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>追加先のパックを選択</span>
-                  {packs.map((p) => (
-                    <div key={p.id} style={{ display: "grid", gap: 3 }}>
-                      <span style={{ fontSize: 11.5, fontWeight: 700 }}>{p.name}</span>
-                      <div style={{ display: "flex", gap: 3 }}>
-                        {(
-                          [
-                            { id: "client", label: "クライアント", color: "#4aa5e8" },
-                            { id: "both", label: "両方", color: "#6ee86e" },
-                            { id: "server", label: "サーバー", color: "#f2c94c" },
-                          ] as const
-                        ).map((sd) => (
+                  {packs.map((p) => {
+                    /* このMODに合う追加先を自動判定 */
+                    const g = guessPackSide({
+                      provider: detectProvider(mod.links) ?? undefined,
+                      modId: mod.modId,
+                      title: mod.name,
+                      summary: mod.summary,
+                      tags: mod.tags,
+                      category: mod.category,
+                    });
+                    const color =
+                      g.side === "client" ? "#4aa5e8" : g.side === "server" ? "#f2c94c" : "#6ee86e";
+                    return (
+                      <div key={p.id} style={{ display: "grid", gap: 3 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700 }}>{p.name}</span>
+                        <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
                           <button
-                            key={sd.id}
                             className="mc-btn mc-btn-sm"
                             onClick={() => {
-                              onAddToPack(p.id, sd.id);
+                              onAddToPack(p.id, g.side);
                               setShowPackPicker(false);
                             }}
+                            title={`自動判定: ${g.reason}`}
                             style={{
                               fontSize: 10,
                               padding: "2px 6px",
-                              color: sd.color,
-                              borderColor: hexToRgba(sd.color, 0.35),
+                              color,
+                              borderColor: hexToRgba(color, 0.55),
+                              background: hexToRgba(color, 0.13),
                             }}
                           >
-                            ＋ {sd.label}
+                            ✨ 自動（{g.side === "client" ? "クライアント" : g.side === "server" ? "サーバー" : "両方"}）
                           </button>
-                        ))}
+                          {(
+                            [
+                              { id: "client", label: "クライアント", color: "#4aa5e8" },
+                              { id: "both", label: "両方", color: "#6ee86e" },
+                              { id: "server", label: "サーバー", color: "#f2c94c" },
+                            ] as const
+                          ).map((sd) => (
+                            <button
+                              key={sd.id}
+                              className="mc-btn mc-btn-sm"
+                              onClick={() => {
+                                onAddToPack(p.id, sd.id);
+                                setShowPackPicker(false);
+                              }}
+                              style={{
+                                fontSize: 9.5,
+                                padding: "2px 5px",
+                                color: "var(--mc-dim)",
+                                borderColor: "var(--mc-line-soft)",
+                              }}
+                            >
+                              {sd.label.slice(0, 2)}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

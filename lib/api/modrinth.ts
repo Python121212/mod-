@@ -8,6 +8,7 @@ import {
   type ApiSearchHit,
   type ApiSearchParams,
   type ApiSearchResult,
+  type ApiSideSupport,
   type ApiVersion,
 } from "./types";
 
@@ -79,6 +80,12 @@ function normalizeType(t: string): ApiDependencyType {
 
 function sortChannel(t: string): ApiVersion["channel"] {
   return t === "release" || t === "beta" || t === "alpha" ? t : "unknown";
+}
+
+/** Modrinth の client_side / server_side を正規化 */
+function normalizeSide(v: string | null | undefined): ApiSideSupport | undefined {
+  if (v === "required" || v === "optional" || v === "unsupported" || v === "unknown") return v;
+  return undefined;
 }
 
 /** SDK のエラーを日本語の ApiError に変換 */
@@ -250,6 +257,8 @@ export async function getModrinthProject(idOrSlug: string): Promise<ApiModDetail
     url: `https://modrinth.com/mod/${project.slug}`,
     license,
     bodyText: markdownToText(project.body ?? ""),
+    clientSide: normalizeSide(project.client_side),
+    serverSide: normalizeSide(project.server_side),
     sourceUrl: project.source_url ?? null,
     issuesUrl: project.issues_url ?? null,
     wikiUrl: project.wiki_url ?? null,
