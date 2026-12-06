@@ -194,7 +194,7 @@ function mapError(err: unknown): never {
     const status = err.status;
     throw new ApiError(
       status === 403
-        ? "CurseForge がキーを拒否しました（403）。よくある原因: ①キーがまだ CurseForge の承認待ち ②Personal Access Token(cfc_pat_...) を使っている（API不可）③キーが失効/無効。console.curseforge.com の API Keys で「承認済みの Core API キー」を確認してください。"
+        ? "CurseForge の検索API（/v1/mods/search）がこのキーを拒否しました（403）。CurseForge はキーをエンドポイント単位で承認するため、キー自体は有効でも検索だけ未承認のことがあります（詳細・ファイル取得は通ります）。対処: console.curseforge.com でキーを再発行すると通ることがあります。それまでの間は、下の「IDで直接取得」に数字のプロジェクトID（JEI=238222 など）を入れると詳細を取得できます。"
         : status === 404
           ? "CurseForge で該当するMODが見つかりませんでした。"
           : status === 429
@@ -392,7 +392,8 @@ export async function getCurseforgeMod(idOrSlug: string): Promise<ApiModDetail> 
  * 例外は投げず、結果だけ返す（/api/mc/status 用）。キーの値は返さない。
  */
 export async function probeCurseforgeKey(): Promise<
-  | { ok: true; categories: number; search: { ok: true; total: number; first: string | null } | { ok: false; status: number | string; message: string } }
+  | { ok: true; searchAllowed: true }
+  | { ok: true; searchAllowed: false }
   | { ok: false; status: number | null; reason: string }
 > {
   if (!hasCurseforgeKey()) {
@@ -400,38 +401,7 @@ export async function probeCurseforgeKey(): Promise<
   }
   try {
     const cats = await client().getCategories();
-    /* 検索の実挙動も確認（キー検証だけでなく検索の可否まで） */
-    let search:
-      | { ok: true; total: number; first: string | null }
-      | { ok: false; status: number | string; message: string } = {
-      ok: false,
-      status: "unknown",
-      message: "not run",
-    };
-    try {
-      const r = await client().searchMods({
-        gameId: GAME_ID,
-        classId: CLASS_MODS,
-        searchFilter: "jei",
-        pageSize: 3,
-        index: 0,
-        sortField: ModsSearchSortField.Popularity,
-        sortOrder: "desc",
-      });
-      search = {
-        ok: true,
-        total: r.pagination?.totalCount ?? 0,
-        first: r.data?.[0]?.name ?? null,
-      };
-    } catch (e) {
-      const anyErr = e as { status?: unknown; message?: unknown; url?: unknown };
-      search = {
-        ok: false,
-        status: typeof anyErr?.status === "number" ? anyErr.status : String(anyErr?.status ?? "none"),
-        message: String(anyErr?.message ?? e).slice(0, 300),
-      };
-    }
-    return { ok: true, categories: Array.isArray(cats) ? cats.length : -1, search };
+    void cats;
   } catch (err) {
     const status =
       typeof (err as { status?: unknown })?.status === "number"
@@ -439,7 +409,7 @@ export async function probeCurseforgeKey(): Promise<
         : null;
     const reason =
       status === 403
-        ? "forbidden_key_rejected" // 承認待ち / 無効 / PAT
+        ? "forbidden_key_rejected"
         : status === 401
           ? "unauthorized_key_rejected"
           : status === 429
@@ -448,5 +418,18 @@ export async function probeCurseforgeKey(): Promise<
               ? "network_error"
               : `upstream_${status}`;
     return { ok: false, status, reason };
+  }
+  /* キー自体は有効。検索APIだけ未承認のキーがあるのでそこも判定する */
+  try {
+    await client().searchMods({
+      gameId: GAME_ID,
+      classId: CLASS_MODS,
+      searchFilter: "jei",
+      pageSize: 1,
+      index: 0,
+    });
+    return { ok: true, searchAllowed: true };
+  } catch {
+    return { ok: true, searchAllowed: false };
   }
 }

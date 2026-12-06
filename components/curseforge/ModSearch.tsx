@@ -120,7 +120,44 @@ export function ModSearch({ open, onClose, onImport, existingIds }: Props) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [imported, setImported] = useState<string[]>([]);
+  const [cfIdInput, setCfIdInput] = useState("");
+  const [cfIdLoading, setCfIdLoading] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
+
+  /**
+   * CurseForge はキーをエンドポイント単位で承認するため、/mods/search だけ
+   * 403 になるキーがある。その場合でも /mods/{id} は通るので、
+   * 数字のプロジェクトIDから詳細を引ける逃げ道を用意する
+   *（例: JEI = 238222 / Create = 328085）。
+   */
+  const lookupCfById = useCallback(async () => {
+    const raw = cfIdInput.trim();
+    const id = raw.replace(/[^0-9]/g, "");
+    if (!id) return;
+    setCfIdLoading(true);
+    setError(null);
+    try {
+      const d = await fetchModDetail("curseforge", id);
+      setResult({
+        hits: [{ ...d, provider: "curseforge" }],
+        total: 1,
+        offset: 0,
+        limit: 1,
+        provider: "curseforge",
+      });
+      setSelected(d);
+      setDetail(d);
+      setDetailError(null);
+    } catch (err) {
+      setResult(null);
+      setError({
+        message: (err as ClientApiError).message ?? "IDからの取得に失敗しました",
+        code: (err as ClientApiError).code,
+      });
+    } finally {
+      setCfIdLoading(false);
+    }
+  }, [cfIdInput]);
 
   const cfReady = status?.curseforge.configured ?? false;
 
@@ -365,6 +402,49 @@ export function ModSearch({ open, onClose, onImport, existingIds }: Props) {
             <Banner tone={error.code === "missing_api_key" ? "warn" : "error"}>
               {error.message}
             </Banner>
+          )}
+
+          {/* 検索APIだけ未承認のキー向けの逃げ道（詳細APIは通る） */}
+          {provider === "curseforge" && cfReady && error?.code === "bad_api_key" && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "8px 10px",
+                borderRadius: 6,
+                border: "1px dashed var(--mc-line)",
+                background: "rgba(255,255,255,.02)",
+                fontSize: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              <span style={{ color: "var(--mc-dim)" }}>
+                IDで直接取得（検索API未承認でも詳細は取れます）
+              </span>
+              <input
+                value={cfIdInput}
+                onChange={(e) => setCfIdInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void lookupCfById();
+                  }
+                }}
+                inputMode="numeric"
+                placeholder="例: 238222 (JEI)"
+                style={{ width: 130, fontSize: 12.5, padding: "4px 8px" }}
+                aria-label="CurseForge プロジェクトID"
+              />
+              <button
+                className="mc-btn mc-btn-sm"
+                type="button"
+                onClick={() => void lookupCfById()}
+                disabled={cfIdLoading || !cfIdInput.trim()}
+              >
+                {cfIdLoading ? "取得中…" : "取得"}
+              </button>
+            </div>
           )}
         </div>
 
