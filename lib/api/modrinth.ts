@@ -1,4 +1,5 @@
-import { cachedJson, getBase, markdownToText } from "./http";
+import { ModrinthV2Client } from "@xmcl/modrinth";
+import { getBase, markdownToText } from "./http";
 import {
   uniqueSortedVersions,
   type ApiDependency,
@@ -10,92 +11,45 @@ import {
   type ApiVersion,
 } from "./types";
 
+/**
+ * Modrinth 公式APIを @xmcl/modrinth の ModrinthV2Client 経由で利用する。
+ * - レスポンス整形（ローダー/カテゴリ分離、バージョン並び替え）はこの層で行う
+ * - User-Agent には連絡先入りを設定（Modrinth の推奨事項）
+ */
 const PROVIDER = "modrinth" as const;
-const BASE = () => getBase("MODRINTH_API_BASE", "https://api.modrinth.com/v2");
 
-/** Modrinth は User-Agent に連絡先を載せることが推奨されている */
-function headers(): Record<string, string> {
-  const ua =
-    process.env.MODRINTH_USER_AGENT ||
-    "mod-memo/1.0 (personal Minecraft mod notes; https://github.com/Python121212/mod-)";
-  return { "User-Agent": ua };
+let cached: ModrinthV2Client | null = null;
+
+function client(): ModrinthV2Client {
+  if (cached) return cached;
+  cached = new ModrinthV2Client({
+    baseUrl: getBase("MODRINTH_API_BASE", "https://api.modrinth.com/v2"),
+    headers: {
+      "User-Agent":
+        process.env.MODRINTH_USER_AGENT ||
+        "mod-memo/1.0 (personal Minecraft mod notes; https://github.com/Python121212/mod-)",
+    },
+  });
+  return cached;
 }
 
-/* ---------------------------------------------------------------- */
-/* 生レスポンス型                                                    */
-/* ---------------------------------------------------------------- */
+/** Modrinth のローダー名（categories / loaders に入ってくる） */
+const LOADER_SET = new Set([
+  "forge",
+  "fabric",
+  "neoforge",
+  "quilt",
+  "liteloader",
+  "modloader",
+  "rift",
+]);
 
-type MrSearchResponse = {
-  hits: {
-    project_id: string;
-    slug: string;
-    title: string;
-    description: string;
-    categories: string[];
-    client_side?: string;
-    server_side?: string;
-    project_type?: string;
-    downloads: number;
-    follows: number;
-    icon_url?: string | null;
-    date_modified: string;
-    author?: string;
-    versions?: string[];
-    license?: string;
-    gallery?: string[];
-  }[];
-  offset: number;
-  limit: number;
-  total_hits: number;
-};
-
-type MrProject = {
-  id: string;
-  slug: string;
-  title: string;
-  description: string;
-  body?: string;
-  categories: string[];
-  project_type: string;
-  downloads: number;
-  followers: number;
-  icon_url?: string | null;
-  updated: string;
-  published?: string;
-  game_versions: string[];
-  loaders: string[];
-  license?: { id?: string; name?: string } | string | null;
-  source_url?: string | null;
-  issues_url?: string | null;
-  wiki_url?: string | null;
-  discord_url?: string | null;
-  gallery?: { url: string; featured?: boolean }[];
-  team?: string;
-};
-
-type MrVersion = {
-  id: string;
-  project_id: string;
-  name: string;
-  version_number: string;
-  game_versions: string[];
-  loaders: string[];
-  date_published: string;
-  downloads: number;
-  version_type: string;
-  files: { filename: string; url: string; primary?: boolean }[];
-  dependencies: { project_id?: string | null; version_id?: string | null; dependency_type: string }[];
-};
-
-/** Modrinth のカテゴリ名からローダーを抽出 */
-const LOADER_SET = new Set(["forge", "fabric", "neoforge", "quilt", "liteloader", "modloader", "rift"]);
-
-function splitLoaders(categories: string[]): string[] {
-  return categories.filter((c) => LOADER_SET.has(c.toLowerCase()));
+function splitLoaders(list: string[]): string[] {
+  return list.filter((c) => LOADER_SET.has(c.toLowerCase()));
 }
 
-function splitCategories(categories: string[]): string[] {
-  return categories.filter((c) => !LOADER_SET.has(c.toLowerCase()));
+function splitCategories(list: string[]): string[] {
+  return list.filter((c) => !LOADER_SET.has(c.toLowerCase()));
 }
 
 function normalizeType(t: string): ApiDependencyType {
@@ -113,6 +67,10 @@ function normalizeType(t: string): ApiDependencyType {
   }
 }
 
+function sortChannel(t: string): ApiVersion["channel"] {
+  return t === "release" || t === "beta" || t === "alpha" ? t : "unknown";
+}
+
 /* ---------------------------------------------------------------- */
 /* 検索                                                              */
 /* ---------------------------------------------------------------- */
@@ -125,26 +83,22 @@ export async function searchModrinth(params: ApiSearchParams): Promise<ApiSearch
   if (params.loader && params.loader !== "any") facets.push([`categories:${params.loader}`]);
   if (params.version && params.version !== "any") facets.push([`versions:${params.version}`]);
 
-  const query = new URLSearchParams({
-    query: params.q ?? "",
-    limit: String(limit),
-    offset: String(offset),
-    index:
-      params.sort === "updated"
-        ? "updated"
-        : params.sort === "downloads"
-          ? "downloads"
-          : params.sort === "follows"
-            ? "follows"
-            : "relevance",
-  });
-  if (params.q?.trim()) query.set("facets", JSON.stringify(facets));
+  const index =
+    params.sort === "updated"
+      ? "updated"
+      : params.sort === "downloads"
+        ? "downloads"
+        : params.sort === "follows"
+          ? "follows"
+          : "relevance";
 
-  const data = await cachedJson<MrSearchResponse>(
-    `${BASE()}/search?${query.toString()}`,
-    PROVIDER,
-    { headers: headers(), revalidate: 300 }
-  );
+  const data = await client().searchProjects({
+    query: params.q?.trim() || undefined,
+    facets: params.q?.trim() ? JSON.stringify(facets) : undefined,
+    limit,
+    offset,
+    index,
+  });
 
   const hits: ApiSearchHit[] = data.hits.map((h) => ({
     provider: PROVIDER,
@@ -178,22 +132,17 @@ export async function searchModrinth(params: ApiSearchParams): Promise<ApiSearch
 /* ---------------------------------------------------------------- */
 
 export async function getModrinthProject(idOrSlug: string): Promise<ApiModDetail> {
+  const c = client();
+
   const [project, versions] = await Promise.all([
-    cachedJson<MrProject>(`${BASE()}/project/${encodeURIComponent(idOrSlug)}`, PROVIDER, {
-      headers: headers(),
-      revalidate: 600,
-    }),
-    cachedJson<MrVersion[]>(
-      `${BASE()}/project/${encodeURIComponent(idOrSlug)}/version`,
-      PROVIDER,
-      { headers: headers(), revalidate: 600 }
-    ).catch(() => []),
+    c.getProject(encodeURIComponent(idOrSlug)),
+    c.getProjectVersions(encodeURIComponent(idOrSlug)).catch(() => []),
   ]);
 
   /* 依存の project_id を名前に解決（最大12件・失敗しても致命にしない） */
   const depIds = new Set<string>();
   versions.forEach((v) =>
-    v.dependencies.forEach((d) => {
+    (v.dependencies ?? []).forEach((d) => {
       if (d.project_id) depIds.add(d.project_id);
     })
   );
@@ -201,11 +150,7 @@ export async function getModrinthProject(idOrSlug: string): Promise<ApiModDetail
   const depNames = new Map<string, { title: string; slug: string }>();
   if (idList.length > 0) {
     try {
-      const projects = await cachedJson<MrProject[]>(
-        `${BASE()}/projects?ids=${encodeURIComponent(JSON.stringify(idList))}`,
-        PROVIDER,
-        { headers: headers(), revalidate: 1800 }
-      );
+      const projects = await c.getProjects(idList);
       projects.forEach((p) => depNames.set(p.id, { title: p.title, slug: p.slug }));
     } catch {
       /* 名前解決失敗は無視 */
@@ -216,26 +161,17 @@ export async function getModrinthProject(idOrSlug: string): Promise<ApiModDetail
     id: v.id,
     name: v.name,
     versionNumber: v.version_number,
-    gameVersions: uniqueSortedVersions(v.game_versions, 20),
-    loaders: splitLoaders(v.loaders ?? []).length
-      ? splitLoaders(v.loaders ?? [])
-      : (v.loaders ?? []),
+    gameVersions: uniqueSortedVersions(v.game_versions ?? [], 20),
+    loaders: splitLoaders(v.loaders ?? []).length ? splitLoaders(v.loaders ?? []) : (v.loaders ?? []),
     downloads: v.downloads ?? 0,
     published: v.date_published,
-    channel:
-      v.version_type === "release"
-        ? "release"
-        : v.version_type === "beta"
-          ? "beta"
-          : v.version_type === "alpha"
-            ? "alpha"
-            : "unknown",
+    channel: sortChannel(v.version_type),
     fileName: v.files?.find((f) => f.primary)?.filename ?? v.files?.[0]?.filename ?? null,
-    dependencies: v.dependencies.map((d): ApiDependency => {
+    dependencies: (v.dependencies ?? []).map((d): ApiDependency => {
       const dep = d.project_id ? depNames.get(d.project_id) : undefined;
       return {
         name: dep?.title ?? (d.project_id ? `project ${d.project_id.slice(0, 6)}…` : "不明な依存"),
-        provider: "modrinth",
+        provider: PROVIDER,
         id: d.project_id ?? undefined,
         slug: dep?.slug,
         url: dep?.slug ? `https://modrinth.com/mod/${dep.slug}` : undefined,
@@ -245,15 +181,17 @@ export async function getModrinthProject(idOrSlug: string): Promise<ApiModDetail
   }));
 
   const allGameVersions = uniqueSortedVersions(
-    versions.flatMap((v) => v.game_versions).concat(project.game_versions ?? []),
+    versions.flatMap((v) => v.game_versions ?? []).concat(project.game_versions ?? []),
     40
   );
-  const allLoaders = [...new Set(versions.flatMap((v) => splitLoaders(v.loaders ?? []))) ];
+  const allLoaders = [...new Set(versions.flatMap((v) => splitLoaders(v.loaders ?? [])))];
 
   const license =
     typeof project.license === "string"
       ? project.license
-      : project.license?.name ?? project.license?.id ?? null;
+      : (project.license as { name?: string; id?: string } | null)?.name ??
+        (project.license as { id?: string } | null)?.id ??
+        null;
 
   return {
     provider: PROVIDER,
@@ -276,7 +214,10 @@ export async function getModrinthProject(idOrSlug: string): Promise<ApiModDetail
     issuesUrl: project.issues_url ?? null,
     wikiUrl: project.wiki_url ?? null,
     discordUrl: project.discord_url ?? null,
-    gallery: (project.gallery ?? []).map((g) => g.url).slice(0, 8),
+    gallery: (project.gallery ?? [])
+      .map((g) => (typeof g === "string" ? g : (g as { url: string }).url))
+      .filter((u): u is string => typeof u === "string")
+      .slice(0, 8),
     versions: apiVersions,
     allGameVersions,
     allLoaders,

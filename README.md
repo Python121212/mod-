@@ -14,6 +14,21 @@ Minecraft の MOD を入れるときに必ず迷う「**どれが前提？ ど�
 | **Modrinth** | 不要 | 説明本文、対応Ver、ローダー、必須/任意/非互換の依存、ライセンス、DL数、アイコン |
 | **CurseForge** | **APIキー必須** | 説明、対応Ver、ローダー、依存（必須/任意/非互換）、スクリーンショット、作者 |
 
+### 使用ライブラリ
+
+公式APIを直接叩かず、xmcl 製の型付きSDK を経由しています（型安全・エラーハンドリング共通化のため）。
+
+| パッケージ | 役割 |
+| --- | --- |
+| [`@xmcl/curseforge`](https://www.npmjs.com/package/@xmcl/curseforge) | CurseForge API v1 クライアント（`CurseforgeV1Client`） |
+| [`@xmcl/modrinth`](https://www.npmjs.com/package/@xmcl/modrinth) | Modrinth API v2 クライアント（`ModrinthV2Client`） |
+
+SDK が返す生データは `lib/api/types.ts` の共通形式（`ApiSearchHit` / `ApiModDetail` / `ApiVersion`）へ
+正規化してから UI に渡すため、2つのサイトを同じ UI で扱えます。
+
+> 補足: SDK の `const enum` は `isolatedModules` と非互換のため、
+> CurseForge のローダー種別・依存種別・ソート種別は数値定数として自前で保持しています。
+
 ### 仕組み（重要）
 
 ブラウザから直接 CurseForge を叩くと **CORS と APIキー漏洩**の問題が出るため、
@@ -93,6 +108,24 @@ Vercel では **Settings → Environment Variables → `CURSEFORGE_API_KEY`** �
 - スタイルは CSS（`app/globals.css`）。外部 UI ライブラリなし
 - アイコンは 8×8 のピクセルアートを SVG で描画（`lib/pixelarts.ts`）
 - データはすべてブラウザの `localStorage`（キー: `mc-mod-memo:v1`）に保存
+
+## API の動作確認
+
+```bash
+# 設定状況（キーの有無と接続先のみ）
+curl http://localhost:3000/api/mc/status
+
+# Modrinth 検索
+curl "http://localhost:3000/api/mc/search?provider=modrinth&q=sodium&limit=5"
+
+# CurseForge 検索（キー設定時）
+curl "http://localhost:3000/api/mc/search?provider=curseforge&q=jei"
+
+# MOD詳細（説明・バージョン・依存）
+curl "http://localhost:3000/api/mc/mod?provider=modrinth&id=sodium"
+```
+
+エラー時は `{ "error": "...", "code": "missing_api_key|bad_api_key|not_found|rate_limited|upstream_error|timeout", "provider": "..." }` を返します。
 
 ## 開発
 
