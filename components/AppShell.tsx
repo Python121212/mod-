@@ -28,6 +28,7 @@ import { PROVIDER_META } from "./curseforge/ProviderBadge";
 import { fetchStatus, type ProviderStatus } from "@/lib/api/client";
 import { isSoundEnabled, setSoundEnabled, subscribeSound } from "@/lib/sfx";
 import { useClickSound } from "./useClickSound";
+import { setLocale, translate as tr, useI18n, type Locale } from "@/lib/i18n";
 
 type SortId = "updated" | "name" | "category";
 type ViewId = "grid" | "list";
@@ -51,6 +52,7 @@ const DEFAULT_FILTERS: Filters = {
 };
 
 export function AppShell() {
+  const { t, locale } = useI18n();
   const store = useMemoStore();
   const { data, saveState, stats } = store;
 
@@ -280,9 +282,10 @@ export function AppShell() {
         providerStatus={providerStatus}
         soundOn={soundOn}
         onToggleSound={() => setSoundEnabled(!soundOn)}
+        locale={locale}
       />
 
-          <StatsBar stats={stats} />
+          <StatsBar stats={stats} locale={locale} />
 
           {/* メインタブ */}
           <div className="main-tabs" role="tablist" aria-label="表示切り替え">
@@ -293,7 +296,7 @@ export function AppShell() {
               onClick={() => setTab("mods")}
             >
               <PixelIcon art="book" size={14} />
-              MOD メモ
+              {tr(locale, "tab.mods")}
               <span className="count">{data.mods.length}</span>
             </button>
             <button
@@ -303,7 +306,7 @@ export function AppShell() {
               onClick={() => setTab("packs")}
             >
               <PixelIcon art="crafting-table" size={14} />
-              MOD パック
+              {tr(locale, "tab.packs")}
               <span className="count">{data.packs.length}</span>
             </button>
           </div>
@@ -321,16 +324,17 @@ export function AppShell() {
             }}
           >
             <span>
-              <span className="kbd">/</span> 検索
+              <span className="kbd">/</span> {locale === "ja" ? "検索" : "Search"}
             </span>
             <span>
-              <span className="kbd">N</span> 新規メモ
+              <span className="kbd">N</span> {locale === "ja" ? "新規メモ" : "New note"}
             </span>
             <span>
-              <span className="kbd">S</span> CurseForge / Modrinth 検索
+              <span className="kbd">S</span>{" "}
+              {locale === "ja" ? "CurseForge / Modrinth 検索" : "Find mods"}
             </span>
             <span className="hide-mobile">
-              <span className="kbd">Esc</span> 閉じる
+              <span className="kbd">Esc</span> {locale === "ja" ? "閉じる" : "Close"}
             </span>
           </div>
 
@@ -351,6 +355,7 @@ export function AppShell() {
               setImportText("");
               setShowImport(true);
             }}
+            locale={locale}
             onReset={async () => {
               const ok = await ask({
                 title: "すべてのメモを削除",
@@ -368,6 +373,7 @@ export function AppShell() {
 
           {data.mods.length === 0 ? (
             <EmptyState
+              locale={locale}
               onNew={openNew}
               onRestore={() => {
                 store.loadSample();
@@ -380,13 +386,17 @@ export function AppShell() {
               style={{ padding: 32, textAlign: "center", color: "var(--mc-muted)", display: "grid", gap: 4, justifyItems: "center" }}
             >
               <PixelIcon art="cobblestone" size={48} />
-              <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>条件に合う MOD が見つかりません</p>
+              <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>
+                {locale === "ja" ? "条件に合う MOD が見つかりません" : "No mods match your filters"}
+              </p>
               <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "var(--mc-dim)" }}>
-                検索語を短くするか、フィルタを解除してみてください。
+                {locale === "ja"
+                  ? "検索語を短くするか、フィルタを解除してみてください。"
+                  : "Try a shorter search term or clear the filters."}
               </p>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
                 <button className="mc-btn mc-btn-sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
-                  ✕ フィルタを解除
+                  ✕ {locale === "ja" ? "フィルタを解除" : "Clear filters"}
                 </button>
                 {filters.q.trim() && (
                   <button
@@ -396,7 +406,9 @@ export function AppShell() {
                       setShowApi(true);
                     }}
                   >
-                    「{filters.q.trim().slice(0, 14)}」を Modrinth / CurseForge で検索
+                    {locale === "ja"
+                      ? `「${filters.q.trim().slice(0, 14)}」を Modrinth / CurseForge で検索`
+                      : `Search “${filters.q.trim().slice(0, 14)}” on Modrinth / CurseForge`}
                   </button>
                 )}
               </div>
@@ -487,7 +499,7 @@ export function AppShell() {
         }}
       >
         <span>
-          MOD MEMO — データはこのブラウザの localStorage にのみ保存されます。サーバーには送信されません。
+          {tr(locale, "footer.privacy")}
         </span>
         <span className="font-pixel">Minecraft is a trademark of Mojang Studios.</span>
       </footer>
@@ -694,6 +706,7 @@ function Header({
   providerStatus,
   soundOn,
   onToggleSound,
+  locale,
 }: {
   saveState: "idle" | "saved" | "error";
   onNew: () => void;
@@ -701,6 +714,7 @@ function Header({
   providerStatus: ProviderStatus | null;
   soundOn: boolean;
   onToggleSound: () => void;
+  locale: Locale;
 }) {
   return (
     <header className="app-header mc-titlebar">
@@ -724,7 +738,7 @@ function Header({
           MOD&nbsp;MEMO
         </h1>
         <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--mc-muted)" }}>
-          マイクラ MOD の導入メモ・相性/競合・バージョン対応をひとまとめに
+          {tr(locale, "app.tagline")}
         </p>
         <div style={{ display: "flex", gap: 5, marginTop: 4, flexWrap: "wrap", alignItems: "center" }}>
           {(["modrinth", "curseforge"] as const).map((p) => {
@@ -751,14 +765,44 @@ function Header({
         </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div className="app-header-actions">
+        <div className="lang-switch" role="group" aria-label={tr(locale, "common.language")}>
+          {(["ja", "en"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              className="mc-btn mc-btn-sm mc-btn-ghost"
+              onClick={() => setLocale(l)}
+              aria-pressed={locale === l}
+              title={l === "ja" ? "日本語" : "English"}
+              style={{
+                padding: "4px 6px",
+                fontSize: 10.5,
+                fontWeight: 700,
+                letterSpacing: "0.04em",
+                color: locale === l ? "var(--mc-accent)" : "var(--mc-dim)",
+                background: locale === l ? "rgba(94,230,94,.12)" : undefined,
+              }}
+            >
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           className="mc-btn mc-btn-sm mc-btn-ghost"
           onClick={onToggleSound}
           aria-pressed={soundOn}
-          aria-label={soundOn ? "クリック音をオフにする" : "クリック音をオンにする"}
-          title={soundOn ? "クリック音: オン（押すとオフ）" : "クリック音: オフ（押すとオン）"}
+          aria-label={
+            soundOn
+              ? locale === "ja"
+                ? "クリック音をオフにする"
+                : "Mute click sound"
+              : locale === "ja"
+              ? "クリック音をオンにする"
+              : "Unmute click sound"
+          }
+          title={soundOn ? tr(locale, "app.soundToggleOn") : tr(locale, "app.soundToggleOff")}
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -769,10 +813,11 @@ function Header({
         >
           <PixelIcon art={soundOn ? "sound-on" : "sound-off"} size={14} />
           <span style={{ fontSize: 11.5, letterSpacing: "0.02em" }}>
-            {soundOn ? "音 ON" : "音 OFF"}
+            {soundOn ? tr(locale, "app.soundOn") : tr(locale, "app.soundOff")}
           </span>
         </button>
         <span
+          className="autosave-label"
           style={{
             fontSize: 11.5,
             color:
@@ -786,7 +831,7 @@ function Header({
             gap: 5,
             whiteSpace: "nowrap",
           }}
-          title="localStorage への自動保存の状態"
+          title={tr(locale, "app.autoSaveTitle")}
         >
           <span
             style={{
@@ -802,32 +847,46 @@ function Header({
               boxShadow: saveState === "saved" ? "0 0 6px var(--mc-accent)" : undefined,
             }}
           />
-          {saveState === "error" ? "保存失敗" : saveState === "saved" ? "保存しました" : "自動保存"}
+          {saveState === "error"
+            ? tr(locale, "app.saveError")
+            : saveState === "saved"
+            ? tr(locale, "app.saved")
+            : tr(locale, "app.autosave")}
         </span>
         <button
           className="mc-btn"
           onClick={onApiSearch}
-          title="CurseForge / Modrinth から検索してメモに追加 (S)"
+          title={
+            locale === "ja"
+              ? "CurseForge / Modrinth から検索してメモに追加 (S)"
+              : "Search CurseForge / Modrinth and add a note (S)"
+          }
           style={{ borderColor: "#2f5c3f" }}
         >
-          <PixelIcon art="magnifier" size={15} /> MODを検索
+          <PixelIcon art="magnifier" size={15} /> {tr(locale, "app.searchMods")}
         </button>
         <button className="mc-btn mc-btn-primary" onClick={onNew}>
-          ＋ 手動で追加
+          ＋ {tr(locale, "app.addManual")}
         </button>
       </div>
     </header>
   );
 }
 
-function StatsBar({ stats }: { stats: ReturnType<typeof useMemoStore>["stats"] }) {
+function StatsBar({
+  stats,
+  locale,
+}: {
+  stats: ReturnType<typeof useMemoStore>["stats"];
+  locale: Locale;
+}) {
   return (
     <div className="stat-grid">
-      <StatCard label="登録 MOD" value={stats.total} color="#e7e9ee" icon="book" />
-      <StatCard label="導入済み" value={stats.installed} color="#6ee86e" icon="grass-block" />
-      <StatCard label="お気に入り" value={stats.favorites} color="#f2c94c" icon="diamond" />
+      <StatCard label={tr(locale, "stats.mods")} value={stats.total} color="#e7e9ee" icon="book" />
+      <StatCard label={tr(locale, "stats.installed")} value={stats.installed} color="#6ee86e" icon="grass-block" />
+      <StatCard label={tr(locale, "stats.favorites")} value={stats.favorites} color="#f2c94c" icon="diamond" />
       <StatCard
-        label="カテゴリ数"
+        label={tr(locale, "stats.categories")}
         value={Object.keys(stats.byCategory).length}
         color="#4aa5e8"
         icon="crafting-table"
@@ -877,8 +936,10 @@ function FilterBar({
   onExport,
   onImport,
   onReset,
+  locale,
 }: {
   searchRef: React.RefObject<HTMLInputElement | null>;
+  locale: Locale;
   filters: Filters;
   setFilters: React.Dispatch<React.SetStateAction<Filters>>;
   allVersions: string[];
@@ -915,9 +976,9 @@ function FilterBar({
             ref={searchRef}
             value={filters.q}
             onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
-            placeholder="MOD名・ID・メモ・依存・競合を検索（例: optifine / 自動化）"
+            placeholder={tr(locale, "filter.searchPlaceholder")}
             style={{ paddingLeft: 32, paddingRight: 30 }}
-            aria-label="MODを検索"
+            aria-label={tr(locale, "app.searchMods")}
             type="search"
           />
           {filters.q && (
@@ -948,9 +1009,9 @@ function FilterBar({
           style={{ width: "auto", fontSize: 12.5 }}
           aria-label="並び替え"
         >
-          <option value="updated">更新が新しい順</option>
-          <option value="name">名前順</option>
-          <option value="category">カテゴリ順</option>
+          <option value="updated">{tr(locale, "filter.sortUpdated")}</option>
+          <option value="name">{tr(locale, "filter.sortName")}</option>
+          <option value="category">{tr(locale, "filter.sortCategory")}</option>
         </select>
 
         <div style={{ display: "flex", gap: 4 }}>
@@ -1084,7 +1145,7 @@ function FilterBar({
             className="mc-check"
             style={{ accentColor: "#6ee86e" }}
           />
-          導入済みのみ
+          {tr(locale, "filter.installedOnly")}
         </label>
 
         <label
@@ -1104,20 +1165,32 @@ function FilterBar({
             className="mc-check"
             style={{ accentColor: "#f2c94c" }}
           />
-          お気に入り
+          {tr(locale, "filter.favoritesOnly")}
         </label>
 
         <div style={{ flex: 1 }} />
 
         <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
-          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onExport} title="JSONで書き出す">
-            ↓ 書き出し
+          <button
+            className="mc-btn mc-btn-ghost mc-btn-sm"
+            onClick={onExport}
+            title={locale === "ja" ? "JSONで書き出す" : "Export as JSON"}
+          >
+            ↓ {tr(locale, "filter.export")}
           </button>
-          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onImport} title="JSONを読み込む">
-            ↑ 読み込み
+          <button
+            className="mc-btn mc-btn-ghost mc-btn-sm"
+            onClick={onImport}
+            title={locale === "ja" ? "JSONを読み込む" : "Import JSON"}
+          >
+            ↑ {tr(locale, "filter.import")}
           </button>
-          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onReset} title="すべてのメモを削除">
-            ↺ リセット
+          <button
+            className="mc-btn mc-btn-ghost mc-btn-sm"
+            onClick={onReset}
+            title={tr(locale, "confirm.clearAllTitle")}
+          >
+            ↺ {tr(locale, "filter.reset")}
           </button>
         </div>
       </div>
@@ -1133,17 +1206,20 @@ function FilterBar({
         }}
       >
         <span>
-          <strong style={{ color: "var(--mc-text)" }}>{resultCount}</strong> / {total} 件
+          <strong style={{ color: "var(--mc-text)" }}>{resultCount}</strong> / {total}{" "}
+          {locale === "ja" ? "件" : "items"}
         </span>
         {activeFilterCount > 0 && (
           <>
-            <span>· フィルタ {activeFilterCount} 個</span>
+            <span>
+              {locale === "ja" ? `· フィルタ ${activeFilterCount} 個` : `· ${activeFilterCount} filters`}
+            </span>
             <button
               className="mc-btn mc-btn-ghost mc-btn-sm"
               onClick={() => setFilters((f) => ({ ...DEFAULT_FILTERS, q: f.q }))}
               style={{ fontSize: 11 }}
             >
-              クリア
+              {tr(locale, "common.clear")}
             </button>
           </>
         )}
@@ -1315,7 +1391,15 @@ function ModTable({
   );
 }
 
-function EmptyState({ onNew, onRestore }: { onNew: () => void; onRestore: () => void }) {
+function EmptyState({
+  onNew,
+  onRestore,
+  locale,
+}: {
+  onNew: () => void;
+  onRestore: () => void;
+  locale: Locale;
+}) {
   return (
     <div
       className="mc-panel"
@@ -1323,17 +1407,19 @@ function EmptyState({ onNew, onRestore }: { onNew: () => void; onRestore: () => 
     >
       <PixelIcon art="crafting-table" size={56} />
       <h2 className="font-pixel" style={{ margin: "10px 0 0", fontSize: 19 }}>
-        まだ MOD メモがありません
+        {tr(locale, "empty.title")}
       </h2>
-      <p style={{ margin: 0, maxWidth: 420, fontSize: 13, color: "var(--mc-muted)" }}>
-        導入した MOD、依存関係、競合、設定値をここに残しておけば、次の MOD 構成を作るときに迷いません。
+      <p style={{ margin: 0, maxWidth: 460, fontSize: 13, color: "var(--mc-muted)" }}>
+        {locale === "ja"
+          ? "導入した MOD、依存関係、競合、設定値をここに残しておけば、次の MOD 構成を作るときに迷いません。"
+          : "Keep the mods you installed, their dependencies, conflicts and config values here — so building your next setup is easy."}
       </p>
       <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", justifyContent: "center" }}>
         <button className="mc-btn mc-btn-primary" onClick={onNew}>
-          ＋ 最初の MOD を追加
+          ＋ {locale === "ja" ? "最初の MOD を追加" : "Add your first mod"}
         </button>
         <button className="mc-btn" onClick={onRestore}>
-          サンプルを見る（10件）
+          {tr(locale, "empty.viewSample")}
         </button>
       </div>
     </div>

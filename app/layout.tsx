@@ -10,12 +10,28 @@ export const metadata: Metadata = {
     "Minecraft の MOD 導入メモ・相性/競合・設定値・バージョン対応をまとめて保存できる、ブラウザ完結の個人用メモサイト。",
   applicationName: "MOD MEMO",
   keywords: ["Minecraft", "マイクラ", "MOD", "Forge", "Fabric", "NeoForge", "メモ"],
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "MOD MEMO",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192" }],
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f1116",
+  themeColor: "#14161a",
   width: "device-width",
   initialScale: 1,
+  // PWA（スタンドアロン）でノッチに食い込まないように
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

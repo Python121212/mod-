@@ -7,6 +7,7 @@ import { TimeAgo } from "./TimeAgo";
 import { PixelIcon } from "./PixelIcon";
 import { CategoryChip, LoaderChip } from "./Chips";
 import { ProviderBadge } from "./curseforge/ProviderBadge";
+import { useI18n } from "@/lib/i18n";
 
 /** links から取得元プロバイダを推定 */
 export function detectProvider(links: { label: string; url: string }[]): "modrinth" | "curseforge" | null {
@@ -61,6 +62,7 @@ export function ModCard({
   query,
 }: Props) {
   const cat = categoryMeta(mod.category);
+  const { t, locale } = useI18n();
   return (
     <article
       className="mc-panel mc-card fade-in"
@@ -111,7 +113,7 @@ export function ModCard({
                   padding: "0 5px",
                 }}
               >
-                ✓ 導入済み
+                {t("card.installed")}
               </span>
             )}
             {(() => {
@@ -128,14 +130,14 @@ export function ModCard({
             }}
             className="line-clamp-2"
           >
-            {mod.summary || "（説明なし）"}
+            {mod.summary || t("card.noDescription")}
           </p>
         </div>
 
         <button
           className="mc-btn mc-btn-ghost mc-btn-sm"
-          title={mod.favorite ? "お気に入り解除" : "お気に入り"}
-          aria-label={mod.favorite ? "お気に入り解除" : "お気に入り"}
+          title={mod.favorite ? t("card.unfavorite") : t("card.favorite")}
+          aria-label={mod.favorite ? t("card.unfavorite") : t("card.favorite")}
           onClick={(e) => {
             e.stopPropagation();
             onToggleFavorite(mod.id);
@@ -206,8 +208,10 @@ export function ModCard({
           {onDelete && (
             <button
               className="mc-btn mc-btn-sm mc-btn-ghost"
-              title="このMODメモを削除"
-              aria-label={`${mod.name} のメモを削除`}
+              title={t("card.deleteMemo")}
+              aria-label={
+                locale === "ja" ? `${mod.name} のメモを削除` : `Delete the note for ${mod.name}`
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete(mod);
@@ -224,8 +228,10 @@ export function ModCard({
           {onDownload && (
             <button
               className="mc-btn mc-btn-sm"
-              title="jar をダウンロード"
-              aria-label={`${mod.name} の jar をダウンロード`}
+              title={t("card.downloadJar")}
+              aria-label={
+                locale === "ja" ? `${mod.name} の jar をダウンロード` : `Download ${mod.name} jar`
+              }
               onClick={(e) => {
                 e.stopPropagation();
                 onDownload(mod);
@@ -243,7 +249,7 @@ export function ModCard({
             }}
             style={{ fontSize: 11 }}
           >
-            {mod.installed ? "導入済" : "導入する"}
+            {mod.installed ? t("card.installedShort") : t("card.install")}
           </button>
         </div>
       </div>

@@ -2,11 +2,15 @@
 
 import { CATEGORY_ICONS } from "@/lib/pixelarts";
 import { categoryMeta, loaderMeta, type LoaderId, type ModCategory } from "@/lib/types";
+import { useLocale } from "@/lib/i18n";
 import { hexToRgba } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
 
 export function CategoryChip({ id, count }: { id: ModCategory; count?: number }) {
   const meta = categoryMeta(id);
+  // 言語の変更に追随（カテゴリチップも英語化する）
+  const locale = useLocale();
+  const label = locale === "en" ? meta.labelEn ?? meta.label : meta.label;
   return (
     <span
       className="mc-chip"
@@ -17,7 +21,7 @@ export function CategoryChip({ id, count }: { id: ModCategory; count?: number })
       }}
     >
       <PixelIcon art={CATEGORY_ICONS[id] ?? "cobblestone"} size={12} />
-      {meta.label}
+      {label}
       {typeof count === "number" && <span style={{ opacity: 0.65 }}>{count}</span>}
     </span>
   );

@@ -140,12 +140,17 @@ export type CategoryMeta = {
   color: string;
   icon: string;
   description: string;
+  /** 英語表示用ラベル（未設定なら label を使う） */
+  labelEn?: string;
+  descriptionEn?: string;
 };
 
 export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "optimization",
     label: "最適化",
+    labelEn: "Performance",
+    descriptionEn: "FPS and stutter",
     color: "#5fa54a",
     icon: "grass-block",
     description: "FPS向上・軽量化",
@@ -153,6 +158,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "qol",
     label: "QoL / 便利",
+    labelEn: "QoL / Utility",
+    descriptionEn: "Controls, UI, info",
     color: "#4aa5e8",
     icon: "diamond",
     description: "操作・UI・情報表示",
@@ -160,6 +167,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "world",
     label: "ワールド生成",
+    labelEn: "Worldgen",
+    descriptionEn: "Biomes, structures",
     color: "#3fbf6f",
     icon: "oak-log",
     description: "バイオーム・構造物・地形",
@@ -167,6 +176,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "tech",
     label: "工業・テック",
+    labelEn: "Tech",
+    descriptionEn: "Machines & automation",
     color: "#e8a13c",
     icon: "furnace",
     description: "機械・自動化・エネルギー",
@@ -174,6 +185,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "magic",
     label: "魔法・魔術",
+    labelEn: "Magic",
+    descriptionEn: "Spells & magic systems",
     color: "#b06fe8",
     icon: "diamond",
     description: "魔法システム・呪文",
@@ -181,6 +194,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "adventure",
     label: "冒険・戦闘",
+    labelEn: "Adventure",
+    descriptionEn: "Dungeons, mobs, gear",
     color: "#e0503f",
     icon: "redstone",
     description: "ダンジョン・モブ・装備",
@@ -188,6 +203,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "decoration",
     label: "建築・装飾",
+    labelEn: "Building",
+    descriptionEn: "Blocks & furniture",
     color: "#c3a06a",
     icon: "plank",
     description: "ブロック・家具・内装",
@@ -195,6 +212,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "shader",
     label: "シェーダー",
+    labelEn: "Shaders",
+    descriptionEn: "Lighting & rendering",
     color: "#f2c94c",
     icon: "wheat",
     description: "光影・描画",
@@ -202,6 +221,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "library",
     label: "ライブラリ",
+    labelEn: "Library",
+    descriptionEn: "APIs & dependencies",
     color: "#9b9b9b",
     icon: "cobblestone",
     description: "前提API・依存MOD",
@@ -209,6 +230,8 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
   {
     id: "misc",
     label: "その他",
+    labelEn: "Other",
+    descriptionEn: "Uncategorised",
     color: "#8f8fa8",
     icon: "crafting-table",
     description: "未分類・小ネタ",
@@ -222,6 +245,12 @@ export const LOADERS: { id: LoaderId; label: string; color: string }[] = [
   { id: "quilt", label: "Quilt", color: "#b06fe8" },
   { id: "vanilla", label: "Vanilla", color: "#5fa54a" },
 ];
+
+/** 表示用ラベル（言語対応） */
+export function categoryLabel(id: ModCategory, locale: "ja" | "en"): string {
+  const m = categoryMeta(id);
+  return locale === "en" ? m.labelEn ?? m.label : m.label;
+}
 
 export function categoryMeta(id: ModCategory): CategoryMeta {
   return MOD_CATEGORIES.find((c) => c.id === id) ?? MOD_CATEGORIES[MOD_CATEGORIES.length - 1];

@@ -28,20 +28,21 @@ import { useDebounced } from "@/lib/useDebounced";
 import { detailToEntry, guessCategory } from "@/lib/api/toEntry";
 import { hexToRgba, uid } from "@/lib/utils";
 import { PixelIcon } from "../PixelIcon";
+import { useI18n } from "@/lib/i18n";
 import { LOADERS, MOD_CATEGORIES } from "@/lib/types";
 import { ProviderBadge, PROVIDER_META } from "./ProviderBadge";
 import { DepTree, type DepNode } from "./DepTree";
 
 const LOADER_OPTIONS = [
-  { id: "any", label: "すべて" },
-  ...LOADERS.filter((l) => l.id !== "vanilla").map((l) => ({ id: l.id, label: l.label })),
+  { id: "any", ja: "すべて", en: "All" },
+  ...LOADERS.filter((l) => l.id !== "vanilla").map((l) => ({ id: l.id, ja: l.label, en: l.label })),
 ];
 
 const SORT_OPTIONS = [
-  { id: "relevance", label: "関連度順" },
-  { id: "downloads", label: "DL数順" },
-  { id: "updated", label: "更新が新しい順" },
-  { id: "follows", label: "フォロワー順" },
+  { id: "relevance", ja: "関連度順", en: "Relevance" },
+  { id: "downloads", ja: "DL数順", en: "Downloads" },
+  { id: "updated", ja: "更新が新しい順", en: "Recently updated" },
+  { id: "follows", ja: "フォロワー順", en: "Followers" },
 ];
 
 const QUICK_QUERIES = ["sodium", "create", "jei", "iris", "lithium", "fabric api"];
@@ -58,6 +59,7 @@ type Props = {
 };
 
 export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }: Props) {
+  const { t, locale } = useI18n();
   const [provider, setProvider] = useState<ApiProvider>("modrinth");
   const [q, setQ] = useState("");
   const [loader, setLoader] = useState("any");
@@ -277,7 +279,8 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="CurseForge / Modrinth からMODを検索"
+      aria-label={t("search.title")}
+      className="search-modal-root"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -293,7 +296,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
       }}
     >
       <div
-        className="mc-panel pop-in"
+        className="mc-panel pop-in search-modal-panel"
         onMouseDown={(e) => e.stopPropagation()}
         style={{
           width: "min(1080px, 100%)",
@@ -305,6 +308,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
       >
         {/* ヘッダー */}
         <div
+          className="search-modal-header"
           style={{
             display: "flex",
             gap: 10,
@@ -318,10 +322,10 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
           <PixelIcon art="comparator" size={26} />
           <div style={{ flex: 1, minWidth: 160 }}>
             <h2 className="font-pixel" style={{ margin: 0, fontSize: 16, lineHeight: 1.25 }}>
-              MODを検索して取り込む
+              {t("search.title")}
             </h2>
-            <p style={{ margin: 0, fontSize: 11.5, color: "var(--mc-dim)" }}>
-              CurseForge / Modrinth の実データから説明・対応Ver・依存関係を自動入力
+            <p className="search-modal-sub" style={{ margin: 0, fontSize: 11.5, color: "var(--mc-dim)" }}>
+              {t("search.subtitle")}
             </p>
           </div>
 
@@ -352,13 +356,13 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
             })}
           </div>
 
-          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onClose} aria-label="閉じる">
+          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onClose} aria-label={t("common.close")}>
             ✕
           </button>
         </div>
 
         {/* 検索条件 */}
-        <div style={{ padding: "10px 14px", display: "grid", gap: 8, borderBottom: "1px solid var(--mc-line-soft)" }}>
+        <div className="search-modal-body" style={{ padding: "10px 14px", display: "grid", gap: 8, borderBottom: "1px solid var(--mc-line-soft)" }}>
           {/* 検索ボックス + 補完 */}
           <div style={{ position: "relative" }}>
             <form
@@ -367,6 +371,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                 setShowSuggest(false);
                 void runSearch({ offset: 0 });
               }}
+              className="search-form"
               style={{ display: "flex", gap: 6 }}
             >
               <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
@@ -414,10 +419,12 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                   }}
                   placeholder={
                     provider === "modrinth"
-                      ? "MOD名で検索（例: sodium / create / jei）"
-                      : "MOD名で検索（例: jei / twilight forest）"
+                      ? t("search.placeholder")
+                      : locale === "ja"
+                      ? "MOD名で検索（例: jei / twilight forest）"
+                      : "Search mods (e.g. jei / twilight forest)"
                   }
-                  aria-label="MOD名で検索"
+                  aria-label={t("search.whatIsModName")}
                   aria-autocomplete="list"
                   aria-expanded={showSuggest && suggestions.length > 0}
                   style={{ paddingLeft: 30, fontSize: 14 }}
@@ -431,7 +438,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                       setSuggestions([]);
                       inputRef.current?.focus();
                     }}
-                    aria-label="入力をクリア"
+                    aria-label={t("search.clearInput")}
                     style={{
                       position: "absolute",
                       right: 6,
@@ -450,8 +457,13 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                   </button>
                 )}
               </div>
-              <button className="mc-btn mc-btn-primary" type="submit" disabled={loading} style={{ minWidth: 76 }}>
-                {loading ? "検索中…" : "検索"}
+              <button
+                className="mc-btn mc-btn-primary search-submit"
+                type="submit"
+                disabled={loading}
+                style={{ minWidth: 76 }}
+              >
+                {loading ? t("common.searching") : t("common.search")}
               </button>
             </form>
 
@@ -513,23 +525,23 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                   </button>
                 ))}
                 <div style={{ fontSize: 10, color: "var(--mc-dim)", padding: "2px 8px 4px" }}>
-                  ↑↓ で選択 / Enter で決定
+                  {t("search.suggestHint")}
                 </div>
               </div>
             )}
           </div>
 
           {/* フィルタ行 */}
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="search-filters" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             <select
               value={loader}
               onChange={(e) => setLoader(e.target.value)}
               style={{ width: "auto", minWidth: 96, fontSize: 12.5 }}
-              aria-label="ローダー"
+              aria-label={t("search.loaderLabel")}
             >
               {LOADER_OPTIONS.map((l) => (
                 <option key={l.id} value={l.id}>
-                  ローダー: {l.label}
+                  {locale === "ja" ? `ローダー: ${l.ja}` : `${t("search.loaderLabel")}: ${l.en}`}
                 </option>
               ))}
             </select>
@@ -538,9 +550,11 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
               value={version}
               onChange={(e) => setVersion(e.target.value)}
               style={{ width: "auto", fontFamily: "var(--font-pixel)", fontSize: 12 }}
-              aria-label="Minecraftのバージョン"
+              aria-label={t("search.versionLabel")}
             >
-              <option value="any">Ver: すべて</option>
+              <option value="any">
+                {locale === "ja" ? "Ver: すべて" : "Ver: All"}
+              </option>
               {MC_VERSION_GROUPS.map((g) => (
                 <optgroup key={g.label} label={g.label}>
                   {g.versions.map((v) => (
@@ -556,11 +570,11 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
               value={sort}
               onChange={(e) => setSort(e.target.value)}
               style={{ width: "auto", fontSize: 12.5 }}
-              aria-label="並び順"
+              aria-label={t("search.sortLabel")}
             >
               {SORT_OPTIONS.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.label}
+                  {locale === "ja" ? o.ja : o.en}
                 </option>
               ))}
             </select>
@@ -576,15 +590,16 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                 }}
                 title="絞り込みを解除"
               >
-                ✕ 条件クリア
+                ✕ {t("filter.clearConditions")}
               </button>
             )}
 
             <div style={{ flex: 1 }} />
 
             {result && (
-              <span style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
-                <strong style={{ color: "var(--mc-text)" }}>{total.toLocaleString()}</strong> 件ヒット
+              <span className="search-hitcount" style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
+                <strong style={{ color: "var(--mc-text)" }}>{total.toLocaleString()}</strong>{" "}
+                {locale === "ja" ? "件ヒット" : "results"}
               </span>
             )}
           </div>
@@ -592,7 +607,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
           {/* クイック検索（未入力時） */}
           {!q && !result && (
             <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
-              <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>よく検索される:</span>
+              <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>{t("search.popular")}</span>
               {QUICK_QUERIES.map((qq) => (
                 <button
                   key={qq}
@@ -621,7 +636,11 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
 
           {error && (
             <Banner tone={error.code === "missing_api_key" ? "warn" : "error"}>
-              {error.message}
+              {error.code === "internal_error" && locale === "en"
+                ? "Search failed unexpectedly. This can happen when the provider is unreachable — try again in a moment."
+                : error.code === "missing_api_key" && locale === "en"
+                ? "The CURSEFORGE_API_KEY environment variable is not set. Modrinth works without a key."
+                : error.message}
             </Banner>
           )}
 
@@ -670,10 +689,10 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
         </div>
 
         {/* 結果 + 詳細 */}
-        <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
+        <div className="search-split" style={{ flex: 1, display: "flex", minHeight: 0 }}>
           {/* 左：検索結果 */}
           <div
-            className="mc-scroll"
+            className="mc-scroll search-results"
             style={{
               flex: "1 1 46%",
               overflowY: "auto",
@@ -688,10 +707,12 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
               <ProviderBadge provider={provider} />
               {result ? (
                 <span>
-                  全 {total.toLocaleString()} 件中 {hits.length} 件表示
+                  {locale === "ja"
+                    ? `全 ${total.toLocaleString()} 件中 ${hits.length} 件表示`
+                    : `${hits.length} ${t("search.showingOf")} ${total.toLocaleString()}`}
                 </span>
               ) : (
-                <span>{loading ? "読み込み中…" : "検索してください"}</span>
+                <span>{loading ? t("common.loading") : t("search.searchPrompt")}</span>
               )}
             </div>
 
@@ -711,17 +732,17 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
               >
                 <PixelIcon art="crafting-table" size={40} />
                 <p style={{ margin: "6px 0 0", fontSize: 12.5 }}>
-                  MOD名を入力すると候補が表示されます
+                  {t("search.emptyGuide")}
                 </p>
                 <p style={{ margin: 0, fontSize: 11.5 }}>
-                  上のおすすめから選ぶか、<span className="kbd">Enter</span> で検索
+                  {t("search.emptyGuide2")}
                 </p>
               </div>
             )}
 
             {!loading && hits.length === 0 && result && (
               <div style={{ padding: 24, textAlign: "center", color: "var(--mc-dim)", fontSize: 12.5 }}>
-                <p style={{ margin: "0 0 8px" }}>該当するMODが見つかりませんでした。</p>
+                <p style={{ margin: "0 0 8px" }}>{t("search.noResults")}</p>
                 <button
                   className="mc-btn mc-btn-sm"
                   onClick={() => {
@@ -730,7 +751,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                     void runSearch({ offset: 0 });
                   }}
                 >
-                  絞り込みを解除して再検索
+                  {t("search.clearAndRetry")}
                 </button>
               </div>
             )}
@@ -765,7 +786,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                       <strong style={{ fontSize: 13.5 }}>{hit.title}</strong>
                       {saved && (
                         <span className="mc-chip" style={{ fontSize: 9.5, color: "#6ee86e", background: "rgba(110,232,110,.12)" }}>
-                          ✓ 保存済
+                          {t("search.saved")}
                         </span>
                       )}
                       {hit.followers > 0 && (
@@ -808,18 +829,38 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                 disabled={loading}
                 onClick={() => void runSearch({ offset: hits.length, append: true })}
               >
-                {loading ? "読み込み中…" : `もっと見る（残り ${(Math.min(total, 100) - hits.length).toLocaleString()} 件）`}
+                {loading
+                  ? t("common.loading")
+                  : locale === "ja"
+                  ? `もっと見る（残り ${(Math.min(total, 100) - hits.length).toLocaleString()} 件）`
+                  : `${t("common.more")} (${(Math.min(total, 100) - hits.length).toLocaleString()} ${t("search.remaining")})`}
               </button>
             )}
           </div>
 
-          {/* 右：詳細 */}
-          <div className="mc-scroll" style={{ flex: "1 1 54%", overflowY: "auto", padding: 14 }}>
+          {/* 右：詳細（スマホでは選択時に全画面で重なる） */}
+          <div
+            className={`mc-scroll search-detail${selected ? " is-open" : ""}`}
+            style={{ flex: "1 1 54%", overflowY: "auto", padding: 14 }}
+          >
+            <div className="search-detail-bar">
+              <button
+                className="mc-btn mc-btn-sm mc-btn-ghost"
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label={locale === "ja" ? "一覧へ戻る" : "Back to results"}
+              >
+                ← {locale === "ja" ? "戻る" : "Back"}
+              </button>
+              <span style={{ fontSize: 12, color: "var(--mc-dim)", flex: 1, minWidth: 0 }} className="line-clamp-1">
+                {selected?.title ?? ""}
+              </span>
+            </div>
             {!selected && (
               <div style={{ display: "grid", placeItems: "center", height: "100%", color: "var(--mc-dim)", textAlign: "center" }}>
                 <div>
                   <PixelIcon art="book" size={44} />
-                  <p style={{ marginTop: 10, fontSize: 12.5 }}>MODを選ぶと詳細が表示されます</p>
+                  <p style={{ marginTop: 10, fontSize: 12.5 }}>{t("search.pickForDetail")}</p>
                 </div>
               </div>
             )}
