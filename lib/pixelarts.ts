@@ -14,6 +14,36 @@ export type PixelArt = {
 };
 
 export const ITEM_ART: Record<string, PixelArt> = {
+  /** スピーカー（音量オン） */
+  "sound-on": {
+    size: 8,
+    palette: { a: "#eef2f7", b: "#9aa2b0", c: "#5ee65e", d: "#37a337" },
+    rows: [
+      "...aa...",
+      "..aaa...",
+      ".aaaa.c.",
+      "aaaaa..c",
+      "aaaaa.c.",
+      "aaaaa..c",
+      ".aaaa.c.",
+      "..aaa...",
+    ],
+  },
+  /** スピーカー（ミュート） */
+  "sound-off": {
+    size: 8,
+    palette: { a: "#9aa2b0", b: "#6f7787", c: "#e0523f" },
+    rows: [
+      "...aa...",
+      "..aaa...",
+      ".aaaa...",
+      "aaaaa.b.",
+      "aaaaa..c",
+      "aaaaa.b.",
+      ".aaaa...",
+      "..aaa...",
+    ],
+  },
   /** 検索用の虫眼鏡 */
   magnifier: {
     size: 8,

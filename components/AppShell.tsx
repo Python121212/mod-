@@ -26,6 +26,8 @@ import { PackList } from "./PackList";
 import { PackView, newPack } from "./PackView";
 import { PROVIDER_META } from "./curseforge/ProviderBadge";
 import { fetchStatus, type ProviderStatus } from "@/lib/api/client";
+import { isSoundEnabled, setSoundEnabled, subscribeSound } from "@/lib/sfx";
+import { useClickSound } from "./useClickSound";
 
 type SortId = "updated" | "name" | "category";
 type ViewId = "grid" | "list";
@@ -51,6 +53,16 @@ const DEFAULT_FILTERS: Filters = {
 export function AppShell() {
   const store = useMemoStore();
   const { data, saveState, stats } = store;
+
+  // クリック音（マイクラ風）。全ボタン共通で 1 つの委譲リスナーから鳴らす
+  useClickSound();
+  const [soundOn, setSoundOn] = useState(() =>
+    typeof window === "undefined" ? true : isSoundEnabled()
+  );
+  useEffect(() => {
+    setSoundOn(isSoundEnabled());
+    return subscribeSound(setSoundOn);
+  }, []);
 
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortId>("updated");
@@ -253,6 +265,8 @@ export function AppShell() {
           setShowApi(true);
         }}
         providerStatus={providerStatus}
+        soundOn={soundOn}
+        onToggleSound={() => setSoundEnabled(!soundOn)}
       />
 
           <StatsBar stats={stats} />
@@ -663,11 +677,15 @@ function Header({
   onNew,
   onApiSearch,
   providerStatus,
+  soundOn,
+  onToggleSound,
 }: {
   saveState: "idle" | "saved" | "error";
   onNew: () => void;
   onApiSearch: () => void;
   providerStatus: ProviderStatus | null;
+  soundOn: boolean;
+  onToggleSound: () => void;
 }) {
   return (
     <header className="app-header mc-titlebar">
@@ -719,6 +737,26 @@ function Header({
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <button
+          type="button"
+          className="mc-btn mc-btn-sm mc-btn-ghost"
+          onClick={onToggleSound}
+          aria-pressed={soundOn}
+          aria-label={soundOn ? "クリック音をオフにする" : "クリック音をオンにする"}
+          title={soundOn ? "クリック音: オン（押すとオフ）" : "クリック音: オフ（押すとオン）"}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "4px 8px",
+            color: soundOn ? "var(--mc-accent)" : "var(--mc-dim)",
+          }}
+        >
+          <PixelIcon art={soundOn ? "sound-on" : "sound-off"} size={14} />
+          <span style={{ fontSize: 11.5, letterSpacing: "0.02em" }}>
+            {soundOn ? "音 ON" : "音 OFF"}
+          </span>
+        </button>
         <span
           style={{
             fontSize: 11.5,
