@@ -337,7 +337,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
           <div style={{ flex: 1 }} />
           {missingSource.length > 0 && (
             <span style={{ fontSize: 10.5, color: "#f2c94c" }}>
-              ⚠ リンク無し {missingSource.length} 件
+              ！ リンク無し {missingSource.length} 件
             </span>
           )}
         </div>

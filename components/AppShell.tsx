@@ -352,7 +352,7 @@ export function AppShell() {
                       setShowApi(true);
                     }}
                   >
-                    🔍 「{filters.q.trim().slice(0, 14)}」を Modrinth / CurseForge で検索
+                    「{filters.q.trim().slice(0, 14)}」を Modrinth / CurseForge で検索
                   </button>
                 )}
               </div>
@@ -674,29 +674,18 @@ function Header({
             return (
               <span
                 key={p}
-                className="mc-chip"
+                className="mc-status"
+                title={configured ? `${meta.label} API 利用可能` : `${meta.label} APIキー未設定`}
                 style={{
-                  fontSize: 10,
                   color: configured ? meta.color : "var(--mc-dim)",
-                  background: configured ? `${meta.color}14` : "rgba(255,255,255,.03)",
-                  borderColor: configured ? `${meta.color}44` : "var(--mc-line-soft)",
                 }}
-                title={
-                  configured
-                    ? `${meta.label} API 利用可能`
-                    : `${meta.label} APIキー未設定`
-                }
               >
-                <span
-                  style={{
-                    width: 5,
-                    height: 5,
-                    borderRadius: 0,
-                    background: configured ? meta.color : "var(--mc-dim)",
-                  }}
+                <i
+                  className={configured ? "dot on" : "dot"}
+                  style={{ background: configured ? meta.color : "#4a505a" }}
                 />
                 {meta.label}
-                {configured ? " API" : " 未設定"}
+                <b>{configured ? "OK" : "未設定"}</b>
               </span>
             );
           })}
@@ -742,7 +731,7 @@ function Header({
           title="CurseForge / Modrinth から検索してメモに追加 (S)"
           style={{ borderColor: "#2f5c3f" }}
         >
-          🔎 MODを検索
+          <PixelIcon art="magnifier" size={15} /> MODを検索
         </button>
         <button className="mc-btn mc-btn-primary" onClick={onNew}>
           ＋ 手動で追加
@@ -780,32 +769,15 @@ function StatCard({
   icon: string;
 }) {
   return (
-    <div
-      className="mc-panel"
-      style={{
-        padding: "8px 10px",
-        display: "flex",
-        alignItems: "center",
-        gap: 9,
-        boxShadow: `inset 0 0 0 1px ${hexToRgba(color, 0.18)}, 0 4px 0 rgba(0,0,0,.45)`,
-      }}
-    >
-      <span
-        className="mc-inset"
-        style={{ padding: 4, display: "grid", placeItems: "center", boxShadow: `inset 0 0 0 1px ${hexToRgba(color, 0.3)}` }}
-      >
+    <div className="stat-card">
+      <span className="stat-icon" style={{ boxShadow: `inset 0 0 0 1px ${hexToRgba(color, 0.35)}` }}>
         <PixelIcon art={icon} size={20} />
       </span>
-      <div>
-        <div
-          className="font-pixel"
-          style={{ fontSize: 19, lineHeight: 1.1, color, fontVariantNumeric: "tabular-nums" }}
-        >
+      <div style={{ minWidth: 0 }}>
+        <div className="stat-value" style={{ color }}>
           {value}
         </div>
-        <div style={{ fontSize: 10.5, color: "var(--mc-dim)", letterSpacing: "0.04em" }}>
-          {label}
-        </div>
+        <div className="stat-label">{label}</div>
       </div>
     </div>
   );
@@ -850,15 +822,15 @@ function FilterBar({
           <span
             style={{
               position: "absolute",
-              left: 10,
+              left: 9,
               top: "50%",
               transform: "translateY(-50%)",
-              color: "var(--mc-dim)",
-              fontSize: 13,
               pointerEvents: "none",
+              display: "grid",
+              placeItems: "center",
             }}
           >
-            🔍
+            <PixelIcon art="magnifier" size={15} />
           </span>
           <input
             ref={searchRef}

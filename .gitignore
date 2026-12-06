@@ -18,3 +18,6 @@ next-env.d.ts
 
 # vercel
 .vercel
+
+# スクリーンショット検証用（コミットしない）
+.shots/

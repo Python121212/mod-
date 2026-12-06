@@ -268,7 +268,7 @@ export function PackView({
           <div style={{ flex: 1 }} />
 
           <div className="mc-searchbar" style={{ flex: "0 1 220px", minWidth: 140 }}>
-            <span className="mc-searchbar-icon">🔍</span>
+            <span className="mc-searchbar-icon"><PixelIcon art="magnifier" size={14} /></span>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -314,7 +314,7 @@ export function PackView({
             onClick={() => setShowSearch(true)}
             title="Modrinth / CurseForge を検索して直接追加"
           >
-            🔍 検索して追加
+            <PixelIcon art="magnifier" size={13} /> 検索して追加
           </button>
           <button className="mc-btn mc-btn-sm" onClick={() => setShowAdd((v) => !v)}>
             {showAdd ? "閉じる" : "メモから追加"}
@@ -334,7 +334,7 @@ export function PackView({
             }}
           >
             <div style={{ fontSize: 11.5, color: "var(--mc-dim)", marginBottom: 6 }}>
-              メモに登録済みの MOD から選んで追加します（未登録の MOD は「🔍 検索して追加」へ）
+              メモに登録済みの MOD から選んで追加します（未登録の MOD は「検索して追加」へ）
             </div>
             <div style={{ display: "grid", gap: 4 }}>
               {available.length === 0 && (
@@ -415,7 +415,7 @@ export function PackView({
               </p>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
                 <button className="mc-btn mc-btn-primary" onClick={() => setShowSearch(true)}>
-                  🔍 検索して追加
+                  <PixelIcon art="magnifier" size={14} /> 検索して追加
                 </button>
                 <button className="mc-btn" onClick={() => setShowAdd(true)}>
                   メモから追加

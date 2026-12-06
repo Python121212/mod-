@@ -502,7 +502,7 @@ export function ModDetail({
                 onClick={() => setShowPackPicker((v) => !v)}
                 aria-expanded={showPackPicker}
               >
-                🧰 パックに追加
+                <PixelIcon art="crafting-table" size={14} /> パックに追加
               </button>
               {showPackPicker && (
                 <div

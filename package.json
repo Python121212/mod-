@@ -12,9 +12,11 @@
   "dependencies": {
     "@fontsource/dotgothic16": "^5.3.1",
     "@fontsource/zen-kaku-gothic-new": "^5.3.1",
+    "@sparticuz/chromium": "^158.0.0",
     "@xmcl/curseforge": "^2.2.2",
     "@xmcl/modrinth": "^2.5.3",
     "next": "^16.5.0",
+    "puppeteer-core": "^26.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

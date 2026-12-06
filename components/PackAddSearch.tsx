@@ -388,7 +388,7 @@ export function PackAddSearch({
                     pointerEvents: "none",
                   }}
                 >
-                  🔍
+                  <PixelIcon art="magnifier" size={16} />
                 </span>
                 <input
                   ref={inputRef}

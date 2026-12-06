@@ -14,6 +14,21 @@ export type PixelArt = {
 };
 
 export const ITEM_ART: Record<string, PixelArt> = {
+  /** 検索用の虫眼鏡 */
+  magnifier: {
+    size: 8,
+    palette: { a: "#eef2f7", b: "#b9c2cf", c: "#6f7787", d: "#8b6a3f" },
+    rows: [
+      ".aabb...",
+      "ab..bb..",
+      "b....b..",
+      "b....b..",
+      "b....b..",
+      "ab..bb..",
+      ".aabb...",
+      "...bdcc.",
+    ],
+  },
   "grass-block": {
     size: 8,
     palette: { g: "#5fa54a", h: "#4a8a38", d: "#7a5a3c", e: "#5f4429" },

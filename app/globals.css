@@ -19,7 +19,7 @@
   /* 文字 */
   --mc-text: #f2f3f5;
   --mc-muted: #b9bfc9;
-  --mc-dim: #868d99;
+  --mc-dim: #9aa2b0;
 
   /* アクセント（マイクラの色） */
   --mc-accent: #5ee65e;
@@ -148,13 +148,12 @@ textarea { resize: vertical; line-height: 1.7; }
 /* ---------- パネル（石ブロックの GUI 枠） ---------- */
 .mc-panel {
   position: relative;
-  background-color: #3a3f47;
+  background-color: #33373e;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.14)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.2)),
     var(--tex-panel);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   border: 2px solid #0a0b0e;
   border-top-color: #626873;
   border-left-color: #626873;
@@ -168,11 +167,10 @@ textarea { resize: vertical; line-height: 1.7; }
 .mc-inset {
   background-color: #191c22;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.34)),
+    linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
     var(--tex-deep);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   border: 2px solid #0a0b0e;
   border-top-color: var(--bevel-lo);
   border-left-color: var(--bevel-lo);
@@ -194,11 +192,10 @@ textarea { resize: vertical; line-height: 1.7; }
   gap: 6px;
   background-color: var(--btn-bg);
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(0, 0, 0, 0.26)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(0, 0, 0, 0.26)),
     var(--tex-panel);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   border: 2px solid #0a0b0e;
   border-top-color: var(--bevel-hi);
   border-left-color: var(--bevel-hi);
@@ -242,11 +239,10 @@ textarea { resize: vertical; line-height: 1.7; }
   --btn-edge: #21581f;
   background-color: #3f9b3a;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.22)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.20), rgba(0, 0, 0, 0.24)),
     var(--tex-grass);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   color: #fff;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
 }
@@ -257,11 +253,10 @@ textarea { resize: vertical; line-height: 1.7; }
   --btn-bg-hi: #ecc955;
   background-color: #c9a534;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(0, 0, 0, 0.2)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.18)),
     var(--tex-gold);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   color: #241a00;
   text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.4);
 }
@@ -272,11 +267,10 @@ textarea { resize: vertical; line-height: 1.7; }
   --btn-bg-hi: #cf4838;
   background-color: #a8342a;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.3)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.3)),
     var(--tex-panel);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   color: #fff2ef;
 }
 
@@ -286,11 +280,10 @@ textarea { resize: vertical; line-height: 1.7; }
   --btn-bg-hi: #464c58;
   background-color: #3a3f49;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.3)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.3)),
     var(--tex-panel);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   color: var(--mc-muted);
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
 }
@@ -308,14 +301,14 @@ textarea { resize: vertical; line-height: 1.7; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 7px;
+  padding: 1px 6px;
   border-radius: 0;
   font-size: 11px;
   font-weight: 700;
-  line-height: 1.7;
-  border: 1px solid rgba(0, 0, 0, 0.55);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
+  line-height: 1.65;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
   white-space: nowrap;
 }
 
@@ -325,8 +318,7 @@ textarea { resize: vertical; line-height: 1.7; }
 .mc-scroll::-webkit-scrollbar-thumb {
   background-color: #6a7180;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0.26)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.26)),
     var(--tex-panel);
   background-size: auto, 32px 32px;
   border: 2px solid #0a0b0e;
@@ -362,15 +354,59 @@ textarea { resize: vertical; line-height: 1.7; }
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(288px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 12px;
+}
+.card-grid > * {
+  min-width: 0;
 }
 
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 14px;
+}
+.stat-card {
+  background-color: #2c3037;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.28)),
+    var(--tex-panel);
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
+  border: 2px solid #0a0b0e;
+  border-top-color: #4e5460;
+  border-left-color: #4e5460;
+  border-right-color: #1a1d22;
+  border-bottom-color: #1a1d22;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+.stat-card .stat-icon {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  background: #1b1e24;
+  border: 2px solid #0a0b0e;
+  border-top-color: #000;
+  border-left-color: #000;
+  border-right-color: #565d69;
+  border-bottom-color: #565d69;
+}
+.stat-card .stat-value {
+  font-family: var(--font-pixel);
+  font-size: 20px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+}
+.stat-card .stat-label {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  color: #aeb5c0;
 }
 
 /* ヘッダー（タイトル画面風） */
@@ -491,11 +527,10 @@ textarea { resize: vertical; line-height: 1.7; }
   min-width: 0;
   background-color: #1d2027;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.26)),
+    linear-gradient(rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.24)),
     var(--tex-deep);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   background-size: auto, 32px 32px;
   border: 2px solid #0a0b0e;
   border-top-color: var(--bevel-lo);
@@ -523,11 +558,10 @@ textarea { resize: vertical; line-height: 1.7; }
 .main-tab {
   background-color: #4a505a;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.2)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.2)),
     var(--tex-panel);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   background-size: auto, 32px 32px;
   border: 2px solid #0a0b0e;
   border-bottom: none;
@@ -590,11 +624,10 @@ textarea { resize: vertical; line-height: 1.7; }
 .zip-variant {
   background-color: #33373f;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+    linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18)),
     var(--tex-panel);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   background-size: auto, 32px 32px;
   border: 2px solid #0a0b0e;
   border-top-color: var(--bevel-lo);
@@ -644,11 +677,10 @@ textarea { resize: vertical; line-height: 1.7; }
 .mc-slot {
   background-color: #1a1d23;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
-    linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
+    linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.28)),
     var(--tex-deep);
-  background-size: auto, auto, 32px 32px;
-  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
   background-size: auto, 32px 32px;
   border: 2px solid #0a0b0e;
   border-top-color: rgba(0, 0, 0, 0.7);
@@ -752,4 +784,42 @@ hr,
   inset: 1px auto 1px 1px;
   background: linear-gradient(180deg, #b6ff7a, #57c22f 55%, #2e8517);
   box-shadow: 0 0 10px rgba(126, 240, 74, 0.55);
+}
+
+/* プロバイダの接続状態（チェックボックスに見えないように） */
+.mc-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.75);
+  opacity: 0.95;
+}
+.mc-status > .dot {
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 6px currentColor, inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.mc-status > b {
+  font-weight: 700;
+  color: #8a919d;
+  font-size: 10px;
+}
+
+/* ローダーはカテゴリチップと見分けがつくよう、暗い角枠＋色文字だけに */
+.mc-loader {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-pixel);
+  font-weight: 700;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  background: #15181d;
+  border: 1px solid #0a0b0e;
+  border-top-color: #3b414b;
+  border-left-color: #3b414b;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
 }

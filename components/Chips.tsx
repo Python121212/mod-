@@ -27,14 +27,13 @@ export function LoaderChip({ id, small }: { id: LoaderId; small?: boolean }) {
   const meta = loaderMeta(id);
   return (
     <span
-      className="mc-chip"
+      className="mc-loader"
       style={{
         color: meta.color,
-        background: hexToRgba(meta.color, 0.1),
-        borderColor: hexToRgba(meta.color, 0.3),
         fontSize: small ? 10 : 11,
-        padding: small ? "0 5px" : undefined,
+        padding: small ? "0 4px" : "0 5px",
       }}
+      title={`${meta.label} 対応`}
     >
       {meta.label}
     </span>
