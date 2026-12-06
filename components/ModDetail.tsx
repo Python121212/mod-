@@ -225,6 +225,95 @@ export function ModDetail({ mod, onClose, onEdit, onToggleInstalled, onToggleFav
             </div>
           )}
 
+          {/* 依存関係をファイルツリー風に表示 */}
+          {mod.depTree && mod.depTree.length > 0 && (
+            <div>
+              <h4
+                style={{
+                  margin: "0 0 6px",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "var(--mc-dim)",
+                  letterSpacing: "0.08em",
+                }}
+              >
+                依存関係ツリー
+              </h4>
+              <div
+                className="mc-inset mc-scroll"
+                style={{ padding: "8px 10px", fontFamily: "var(--font-pixel)", fontSize: 12 }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ color: "var(--mc-accent)" }}>▾</span>
+                  <strong>{mod.name}</strong>
+                </div>
+                {(() => {
+                  const order: Record<string, number> = { required: 0, optional: 2, incompatible: 1 };
+                  const sorted = [...mod.depTree].sort(
+                    (a, b) => (order[a.kind] ?? 3) - (order[b.kind] ?? 3)
+                  );
+                  return sorted.map((d, i) => {
+                    const meta =
+                      d.kind === "required"
+                        ? { label: "必須", color: "#6ee86e" }
+                        : d.kind === "incompatible"
+                          ? { label: "非互換", color: "#e0503f" }
+                          : { label: "任意", color: "#4aa5e8" };
+                    return (
+                      <div
+                        key={`${d.name}-${i}`}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 5,
+                          padding: "2px 0 2px 8px",
+                          marginLeft: 6,
+                          borderLeft: "1px solid var(--mc-line)",
+                        }}
+                      >
+                        <span style={{ color: "var(--mc-line)", fontFamily: "monospace", whiteSpace: "pre" }}>
+                          {i === sorted.length - 1 ? "└─" : "├─"}
+                        </span>
+                        {d.url ? (
+                          <a
+                            href={d.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              fontFamily: "var(--font-body)",
+                              fontSize: 12,
+                              textDecoration: d.kind === "incompatible" ? "line-through" : undefined,
+                              opacity: d.kind === "incompatible" ? 0.75 : 1,
+                            }}
+                          >
+                            {d.name}
+                          </a>
+                        ) : (
+                          <span style={{ fontFamily: "var(--font-body)", fontSize: 12 }}>{d.name}</span>
+                        )}
+                        <span
+                          className="mc-chip"
+                          style={{
+                            fontSize: 9,
+                            color: meta.color,
+                            background: `color-mix(in srgb, ${meta.color} 12%, transparent)`,
+                          }}
+                        >
+                          {meta.label}
+                        </span>
+                        {d.autoAdded && (
+                          <span className="mc-chip" style={{ fontSize: 9, color: "var(--mc-dim)", background: "rgba(255,255,255,.05)" }}>
+                            自動追加
+                          </span>
+                        )}
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
             <Section
               title="必須依存"

@@ -16,13 +16,20 @@ import type {
   ApiSearchResult,
 } from "@/lib/api/types";
 import { formatDownloads } from "@/lib/api/types";
-import { categoryMeta, type LoaderId, type ModCategory, type ModEntry } from "@/lib/types";
+import {
+  categoryMeta,
+  type LoaderId,
+  type ModCategory,
+  type ModDependency,
+  type ModEntry,
+} from "@/lib/types";
 import { MC_VERSION_GROUPS, versionMatches } from "@/lib/mcversions";
 import { useDebounced } from "@/lib/useDebounced";
 import { hexToRgba, uid } from "@/lib/utils";
 import { PixelIcon } from "../PixelIcon";
 import { LOADERS, MOD_CATEGORIES } from "@/lib/types";
 import { ProviderBadge, PROVIDER_META } from "./ProviderBadge";
+import { DepTree, type DepNode } from "./DepTree";
 
 const LOADER_OPTIONS = [
   { id: "any", label: "すべて" },
@@ -70,6 +77,27 @@ export function detailToEntry(
   const optional = [...new Set(deps.filter((d) => d.type === "optional").map((d) => d.name))];
   const incompatible = [...new Set(deps.filter((d) => d.type === "incompatible").map((d) => d.name))];
 
+  /* ファイルツリー表示用に依存の詳細を残す（重複除去・必須を優先） */
+  const priority: Record<string, number> = { required: 3, incompatible: 2, optional: 1 };
+  const treeMap = new Map<string, ModDependency>();
+  for (const d of deps) {
+    const kind =
+      d.type === "required" ? "required" : d.type === "incompatible" ? "incompatible" : "optional";
+    const key = d.slug ?? d.name.toLowerCase();
+    const prev = treeMap.get(key);
+    if (!prev || priority[kind] > priority[prev.kind]) {
+      treeMap.set(key, {
+        name: d.name,
+        slug: d.slug,
+        provider: d.provider,
+        refId: d.id,
+        url: d.url,
+        kind,
+      });
+    }
+  }
+  const depTree = [...treeMap.values()];
+
   const memoParts: string[] = [];
   memoParts.push(`[${PROVIDER_META[detail.provider].label}] ${detail.title} — ${detail.description}`);
   memoParts.push(
@@ -96,6 +124,7 @@ export function detailToEntry(
     summary: detail.description.slice(0, 160),
     memo: memoParts.join("\n"),
     dependencies: required,
+    depTree,
     compatible: optional,
     conflicts: incompatible,
     links,
@@ -894,9 +923,10 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
             {selected && detail && (
               <DetailPanel
                 detail={detail}
-                onImport={(entry) => {
+                onImport={(entry, extra) => {
                   onImport(entry);
-                  setImported((prev) => [...prev, entry.modId]);
+                  extra.forEach((e) => onImport(e));
+                  setImported((prev) => [...prev, entry.modId, ...extra.map((e) => e.modId)]);
                 }}
                 imported={imported.includes(detail.slug)}
               />
@@ -1013,7 +1043,7 @@ function DetailPanel({
   imported,
 }: {
   detail: ApiModDetail;
-  onImport: (entry: ModEntry) => void;
+  onImport: (entry: ModEntry, extra: ModEntry[]) => void;
   imported: boolean;
 }) {
   const [category, setCategory] = useState<ModCategory>(guessCategory(detail.categories));
@@ -1022,13 +1052,113 @@ function DetailPanel({
   const [note, setNote] = useState("");
   const [showBody, setShowBody] = useState(false);
 
+  /* --- 依存関係の自動解析（ファイルツリー） --- */
+  const [depRoot, setDepRoot] = useState<{
+    provider: string;
+    id: string;
+    slug: string;
+    title: string;
+    iconUrl: string | null;
+    loaders: string[];
+    gameVersions: string[];
+    categories: string[];
+  } | null>(null);
+  const [depNodes, setDepNodes] = useState<DepNode[]>([]);
+  const [depCounts, setDepCounts] = useState({ required: 0, optional: 0, incompatible: 0 });
+  const [depLoading, setDepLoading] = useState(false);
+  const [selectedDeps, setSelectedDeps] = useState<Set<string>>(new Set());
+  const [selectedChildren, setSelectedChildren] = useState<Set<string>>(new Set());
+
   useEffect(() => {
     setCategory(guessCategory(detail.categories));
     setInstalled(false);
     setFavorite(false);
     setNote("");
     setShowBody(false);
+    setDepRoot(null);
+    setDepNodes([]);
+    setSelectedDeps(new Set());
+    setSelectedChildren(new Set());
   }, [detail.id, detail.categories]);
+
+  /* 詳細を開いたら依存を解決し、必須依存は既定で選択する */
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setDepLoading(true);
+    fetch(`/api/mc/deps?provider=${detail.provider}&id=${encodeURIComponent(detail.slug)}&depth=1`, {
+      signal: ctrl.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          d: {
+            root: NonNullable<typeof depRoot>;
+            deps: DepNode[];
+            counts: typeof depCounts;
+          } | null
+        ) => {
+          if (!d) return;
+          setDepRoot(d.root);
+          setDepNodes(d.deps ?? []);
+          setDepCounts(d.counts ?? { required: 0, optional: 0, incompatible: 0 });
+          /* 必須は自動選択、任意は手動 */
+          const key = (n: DepNode) => n.slug ?? n.refId ?? n.name.toLowerCase();
+          setSelectedDeps(
+            new Set((d.deps ?? []).filter((n) => n.kind === "required").map(key))
+          );
+        }
+      )
+      .catch(() => {
+        /* 解析失敗は静かに（手動で追加できる） */
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setDepLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [detail.id, detail.provider, detail.slug]);
+
+  /** 依存ノード → メモエントリ（自動追加用） */
+  const depToEntry = (n: DepNode): ModEntry => {
+    const nowIso = new Date().toISOString();
+    const dd = n.detail;
+    return {
+      id: uid("mod"),
+      name: dd?.title ?? n.name,
+      modId: dd?.slug ?? n.slug ?? n.name.toLowerCase().replace(/\s+/g, "-"),
+      loader: (dd?.loaders ?? []).filter((l): l is LoaderId =>
+        LOADERS.some((x) => x.id === l)
+      ),
+      mcVersions: dd?.gameVersions ?? [],
+      category: guessCategory(dd?.categories ?? []),
+      summary: dd?.description?.slice(0, 160) ?? "依存MODとして自動追加",
+      memo: `[依存MOD] ${detail.title} の必須依存として自動追加
+${dd?.description ?? ""}`.trim(),
+      dependencies: [],
+      compatible: [],
+      conflicts: [],
+      links: n.url ? [{ label: "依存元", url: n.url }] : [],
+      installed: false,
+      favorite: false,
+      config: "",
+      tags: ["依存MOD"],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  };
+
+  const extraEntries = useMemo(() => {
+    const list: ModEntry[] = [];
+    for (const n of depNodes) {
+      const key = n.slug ?? n.refId ?? n.name.toLowerCase();
+      if (selectedDeps.has(key)) list.push(depToEntry(n));
+      for (const c of n.children ?? []) {
+        const ck = `${key}/${c.slug ?? c.refId ?? c.name.toLowerCase()}`;
+        if (selectedChildren.has(ck)) list.push(depToEntry(c));
+      }
+    }
+    return list;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [depNodes, selectedDeps, selectedChildren, detail.title]);
 
   const requiredDeps = useMemo(
     () => dedupe(detail.versions.flatMap((v) => v.dependencies).filter((d) => d.type === "required")),
@@ -1169,6 +1299,80 @@ function DetailPanel({
           この内容でメモに追加
         </div>
 
+        {/* 依存関係ツリー（ファイルのような階層表示） */}
+        <div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              marginBottom: 5,
+              flexWrap: "wrap",
+            }}
+          >
+            <Label>依存関係（自動で一緒に追加できます）</Label>
+            {depCounts.required > 0 && (
+              <span className="mc-chip" style={{ fontSize: 9.5, color: "#6ee86e", background: "rgba(110,232,110,.12)" }}>
+                必須 {depCounts.required}
+              </span>
+            )}
+            {depCounts.optional > 0 && (
+              <span className="mc-chip" style={{ fontSize: 9.5, color: "#4aa5e8", background: "rgba(74,165,232,.12)" }}>
+                任意 {depCounts.optional}
+              </span>
+            )}
+            {depCounts.incompatible > 0 && (
+              <span className="mc-chip" style={{ fontSize: 9.5, color: "#e0503f", background: "rgba(224,80,63,.12)" }}>
+                競合 {depCounts.incompatible}
+              </span>
+            )}
+          </div>
+
+          {depLoading && <DepTree root={rootFallback(detail)} deps={[]} counts={depCounts} selected={selectedDeps} onToggle={() => {}} onToggleAll={() => {}} loading />}
+
+          {!depLoading && depRoot && (
+            <DepTree
+              root={depRoot}
+              deps={depNodes}
+              counts={depCounts}
+              selected={selectedDeps}
+              selectedChildren={selectedChildren}
+              onToggle={(key) =>
+                setSelectedDeps((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(key)) next.delete(key);
+                  else next.add(key);
+                  return next;
+                })
+              }
+              onToggleChild={(_parent, ck) =>
+                setSelectedChildren((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(ck)) next.delete(ck);
+                  else next.add(ck);
+                  return next;
+                })
+              }
+              onToggleAll={(kind, checked) => {
+                const key = (n: DepNode) => n.slug ?? n.refId ?? n.name.toLowerCase();
+                setSelectedDeps((prev) => {
+                  const next = new Set(prev);
+                  depNodes
+                    .filter((n) => n.kind === kind)
+                    .forEach((n) => (checked ? next.add(key(n)) : next.delete(key(n))));
+                  return next;
+                });
+              }}
+            />
+          )}
+
+          {!depLoading && !depRoot && (
+            <div style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
+              依存関係を取得できませんでした（このまま追加できます）
+            </div>
+          )}
+        </div>
+
         <div>
           <Label>カテゴリ（推定済み・変更可）</Label>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
@@ -1235,11 +1439,15 @@ function DetailPanel({
               config: note,
               summary: (detail.description || catMeta.label).slice(0, 160),
             });
-            onImport(entry);
+            onImport(entry, extraEntries);
           }}
           disabled={imported}
         >
-          {imported ? "✓ メモに追加済み" : "＋ このMODをメモに追加"}
+          {imported
+            ? "✓ メモに追加済み"
+            : extraEntries.length > 0
+              ? `＋ このMODと依存${extraEntries.length}件をメモに追加`
+              : "＋ このMODをメモに追加"}
         </button>
 
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -1410,6 +1618,20 @@ function VersionList({ versions }: { versions: ApiModDetail["versions"] }) {
       )}
     </div>
   );
+}
+
+/** ローディング中に渡す仮のルート情報 */
+function rootFallback(d: ApiModDetail) {
+  return {
+    provider: d.provider,
+    id: d.id,
+    slug: d.slug,
+    title: d.title,
+    iconUrl: d.iconUrl,
+    loaders: d.allLoaders,
+    gameVersions: d.allGameVersions.slice(0, 8),
+    categories: d.categories,
+  };
 }
 
 function Label({ children }: { children: React.ReactNode }) {

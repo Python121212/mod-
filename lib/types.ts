@@ -1,5 +1,27 @@
 export type LoaderId = "forge" | "fabric" | "neoforge" | "quilt" | "vanilla";
 
+/** 依存関係の種別 */
+export type DepKind = "required" | "optional" | "incompatible";
+
+/** 自動で追加された依存MOD（ファイルツリー表示用） */
+export type ModDependency = {
+  /** 依存先の名前（API上の display name） */
+  name: string;
+  /** 依存先の slug（あれば。詳細リンクに使う） */
+  slug?: string;
+  /** 依存先プロバイダ */
+  provider?: "modrinth" | "curseforge";
+  /** 依存先の数値/文字列ID（あれば） */
+  refId?: string;
+  /** 依存先URL（あれば） */
+  url?: string;
+  kind: DepKind;
+  /** この依存MODをメモに自動追加したか */
+  autoAdded?: boolean;
+  /** 自動追加した場合のメモID */
+  memoId?: string;
+};
+
 export type ModEntry = {
   id: string;
   name: string;
@@ -14,8 +36,10 @@ export type ModEntry = {
   summary: string;
   /** 詳細メモ */
   memo: string;
-  /** 必須依存MOD */
+  /** 必須依存MOD（名前の配列・後方互換のため維持） */
   dependencies: string[];
+  /** 依存関係の詳細（ファイルツリー表示に使う。任意項目） */
+  depTree?: ModDependency[];
   /** 相性が良い / 併用するMOD */
   compatible: string[];
   /** 競合・注意 */
