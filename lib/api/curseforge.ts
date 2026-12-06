@@ -392,14 +392,46 @@ export async function getCurseforgeMod(idOrSlug: string): Promise<ApiModDetail> 
  * 例外は投げず、結果だけ返す（/api/mc/status 用）。キーの値は返さない。
  */
 export async function probeCurseforgeKey(): Promise<
-  { ok: true } | { ok: false; status: number | null; reason: string }
+  | { ok: true; categories: number; search: { ok: true; total: number; first: string | null } | { ok: false; status: number | string; message: string } }
+  | { ok: false; status: number | null; reason: string }
 > {
   if (!hasCurseforgeKey()) {
     return { ok: false, status: null, reason: "missing_api_key" };
   }
   try {
-    await client().getCategories();
-    return { ok: true };
+    const cats = await client().getCategories();
+    /* 検索の実挙動も確認（キー検証だけでなく検索の可否まで） */
+    let search:
+      | { ok: true; total: number; first: string | null }
+      | { ok: false; status: number | string; message: string } = {
+      ok: false,
+      status: "unknown",
+      message: "not run",
+    };
+    try {
+      const r = await client().searchMods({
+        gameId: GAME_ID,
+        classId: CLASS_MODS,
+        searchFilter: "jei",
+        pageSize: 3,
+        index: 0,
+        sortField: ModsSearchSortField.Popularity,
+        sortOrder: "desc",
+      });
+      search = {
+        ok: true,
+        total: r.pagination?.totalCount ?? 0,
+        first: r.data?.[0]?.name ?? null,
+      };
+    } catch (e) {
+      const anyErr = e as { status?: unknown; message?: unknown; url?: unknown };
+      search = {
+        ok: false,
+        status: typeof anyErr?.status === "number" ? anyErr.status : String(anyErr?.status ?? "none"),
+        message: String(anyErr?.message ?? e).slice(0, 300),
+      };
+    }
+    return { ok: true, categories: Array.isArray(cats) ? cats.length : -1, search };
   } catch (err) {
     const status =
       typeof (err as { status?: unknown })?.status === "number"
