@@ -26,7 +26,8 @@ function ensureAudio(): HTMLAudioElement | null {
   if (!audio) {
     audio = new Audio(SRC);
     audio.preload = "auto";
-    audio.volume = 0.45;
+    // 本物のクリック音（約 0.9 秒）は長めなので音量を控えめに
+    audio.volume = 0.55;
     // 生成した短い音源なのでループはしない
     audio.loop = false;
   }
@@ -70,7 +71,9 @@ export function playClick() {
   if (!a) return;
   try {
     a.muted = false;
-    // 連打でも毎回頭から鳴らす
+    // 前の音が鳴っている最中なら頭から鳴らし直さず、
+    // 二重に重なって「ザーッ」と濁るのを防ぐ（80ms 以内の再クリックは無視）
+    if (!a.paused && a.currentTime < 0.08) return;
     a.currentTime = 0;
     const p = a.play();
     if (p && typeof p.catch === "function") {
