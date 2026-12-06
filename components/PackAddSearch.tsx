@@ -287,7 +287,7 @@ export function PackAddSearch({
         position: "fixed",
         inset: 0,
         zIndex: 70,
-        background: "rgba(5,7,10,.86)",
+        background: "rgba(4,6,9,.9)",
         backdropFilter: "blur(3px)",
         display: "grid",
         placeItems: "center",
@@ -312,8 +312,8 @@ export function PackAddSearch({
             gap: 10,
             alignItems: "center",
             padding: "12px 14px",
-            borderBottom: "1px solid var(--mc-line)",
-            background: "linear-gradient(180deg, rgba(255,255,255,.05), transparent)",
+            borderBottom: "2px solid #0a0b0e",
+            background: "linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.18))",
             flexWrap: "wrap",
           }}
         >
@@ -493,7 +493,7 @@ export function PackAddSearch({
                       alignItems: "center",
                       textAlign: "left",
                       padding: "6px 8px",
-                      borderRadius: 3,
+                      borderRadius: 0,
                       border: "none",
                       cursor: "pointer",
                       background: i === activeSuggest ? "rgba(110,232,110,.13)" : "transparent",
@@ -509,7 +509,7 @@ export function PackAddSearch({
                         alt=""
                         width={24}
                         height={24}
-                        style={{ width: 24, height: 24, borderRadius: 2, objectFit: "cover" }}
+                        style={{ width: 24, height: 24, borderRadius: 0, objectFit: "cover" }}
                       />
                     ) : (
                       <PixelIcon art="cobblestone" size={18} />
@@ -642,7 +642,7 @@ export function PackAddSearch({
                 background: "rgba(242,201,76,.1)",
                 border: "1px solid rgba(242,201,76,.35)",
                 padding: "6px 9px",
-                borderRadius: 3,
+                borderRadius: 0,
               }}
             >
               CurseForge のキーが未設定のため検索できません。Modrinth はそのまま使えます。
@@ -656,7 +656,7 @@ export function PackAddSearch({
                 background: "rgba(224,80,63,.1)",
                 border: "1px solid rgba(224,80,63,.35)",
                 padding: "6px 9px",
-                borderRadius: 3,
+                borderRadius: 0,
                 lineHeight: 1.6,
               }}
             >
@@ -686,7 +686,7 @@ export function PackAddSearch({
                   key={i}
                   style={{
                     height: 54,
-                    borderRadius: 4,
+                    borderRadius: 0,
                     background:
                       "linear-gradient(90deg, rgba(255,255,255,.03) 25%, rgba(255,255,255,.07) 50%, rgba(255,255,255,.03) 75%)",
                     backgroundSize: "200% 100%",
@@ -717,7 +717,7 @@ export function PackAddSearch({
                   display: "flex",
                   gap: 9,
                   padding: 8,
-                  borderRadius: 4,
+                  borderRadius: 0,
                   background: "rgba(255,255,255,.022)",
                   border: "1px solid var(--mc-line-soft)",
                   alignItems: "center",
@@ -734,9 +734,10 @@ export function PackAddSearch({
                     style={{
                       width: 38,
                       height: 38,
-                      borderRadius: 3,
+                      borderRadius: 0,
                       objectFit: "cover",
-                      border: "1px solid var(--mc-line)",
+                      border: "2px solid #0a0b0e",
+                      boxShadow: "inset 0 0 0 1px rgba(255,255,255,.1)",
                       flexShrink: 0,
                     }}
                   />

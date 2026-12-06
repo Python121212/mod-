@@ -124,7 +124,7 @@ export function PackView({
         position: "fixed",
         inset: 0,
         zIndex: 64,
-        background: "rgba(5,7,10,.82)",
+        background: "rgba(4,6,9,.86)",
         backdropFilter: "blur(3px)",
         display: "grid",
         placeItems: "center",
@@ -149,8 +149,8 @@ export function PackView({
             gap: 10,
             alignItems: "flex-start",
             padding: "12px 14px",
-            borderBottom: "1px solid var(--mc-line)",
-            background: "linear-gradient(180deg, rgba(255,255,255,.05), transparent)",
+            borderBottom: "2px solid #0a0b0e",
+            background: "linear-gradient(180deg, rgba(255,255,255,.07), rgba(0,0,0,.18))",
           }}
         >
           <PixelIcon art="crafting-table" size={26} />
@@ -350,7 +350,7 @@ export function PackView({
                     gap: 6,
                     alignItems: "center",
                     padding: "3px 6px",
-                    borderRadius: 3,
+                    borderRadius: 0,
                     background: "rgba(255,255,255,.02)",
                     flexWrap: "wrap",
                   }}
@@ -435,13 +435,13 @@ export function PackView({
                         alignItems: "center",
                         gap: 6,
                         padding: "6px 8px",
-                        borderRadius: 3,
+                        borderRadius: 0,
                         background: hexToRgba(SIDE_COLOR[s.id], 0.1),
                         border: `1px solid ${hexToRgba(SIDE_COLOR[s.id], 0.3)}`,
                         marginBottom: 8,
                       }}
                     >
-                      <span style={{ width: 8, height: 8, borderRadius: 2, background: SIDE_COLOR[s.id] }} />
+                      <span style={{ width: 8, height: 8, borderRadius: 0, background: SIDE_COLOR[s.id] }} />
                       <strong style={{ fontSize: 12.5, color: SIDE_COLOR[s.id] }}>{s.short}</strong>
                       <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>{list.length}</span>
                       <span style={{ flex: 1 }} />
@@ -459,7 +459,7 @@ export function PackView({
                             padding: "14px 8px",
                             textAlign: "center",
                             border: "1px dashed var(--mc-line-soft)",
-                            borderRadius: 3,
+                            borderRadius: 0,
                           }}
                         >
                           なし
@@ -545,7 +545,7 @@ export function PackView({
           <span style={{ fontWeight: 700, color: "var(--mc-text)" }}>内訳</span>
           {PACK_SIDES.map((s) => (
             <span key={s.id} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <span style={{ width: 7, height: 7, borderRadius: 2, background: SIDE_COLOR[s.id] }} />
+              <span style={{ width: 7, height: 7, borderRadius: 0, background: SIDE_COLOR[s.id] }} />
               {s.short} <strong style={{ color: SIDE_COLOR[s.id] }}>{counts[s.id]}</strong>
             </span>
           ))}
@@ -589,7 +589,7 @@ function PackModRow({
         gap: 6,
         alignItems: "center",
         padding: compact ? "5px 8px" : "6px 8px",
-        borderRadius: 3,
+        borderRadius: 0,
         background: "rgba(255,255,255,.025)",
         border: "1px solid var(--mc-line-soft)",
         borderLeft: `3px solid ${sideColor}`,

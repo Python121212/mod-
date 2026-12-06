@@ -101,7 +101,7 @@ export function PackList({ packs, mods, onOpen, onNew, onDelete, onExport }: Pro
 
             {/* クライアント / 両方 / サーバー の内訳 */}
             <div style={{ display: "grid", gap: 4 }}>
-              <div style={{ display: "flex", height: 7, borderRadius: 4, overflow: "hidden", background: "rgba(255,255,255,.05)" }}>
+              <div style={{ display: "flex", height: 7, borderRadius: 0, overflow: "hidden", background: "rgba(255,255,255,.05)" }}>
                 {PACK_SIDES.map((s) =>
                   by[s.id] > 0 ? (
                     <div
@@ -119,7 +119,7 @@ export function PackList({ packs, mods, onOpen, onNew, onDelete, onExport }: Pro
                       style={{
                         width: 7,
                         height: 7,
-                        borderRadius: 2,
+                        borderRadius: 0,
                         background: SIDE_COLOR[s.id],
                         display: "inline-block",
                       }}
@@ -142,7 +142,7 @@ export function PackList({ packs, mods, onOpen, onNew, onDelete, onExport }: Pro
                     style={{
                       fontSize: 9.5,
                       padding: "1px 5px",
-                      borderRadius: 2,
+                      borderRadius: 0,
                       background: hexToRgba(SIDE_COLOR[pm.side], 0.14),
                       border: `1px solid ${hexToRgba(SIDE_COLOR[pm.side], 0.35)}`,
                       color: "#c7cedb",

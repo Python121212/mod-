@@ -263,7 +263,7 @@ export function ModEditor({ open, initial, onClose, onSave, onDelete }: Props) {
                     background: "rgba(224,80,63,.12)",
                     border: "1px solid rgba(224,80,63,.35)",
                     padding: "7px 10px",
-                    borderRadius: 3,
+                    borderRadius: 0,
                   }}
                 >
                   {error}
@@ -405,7 +405,7 @@ export function ModEditor({ open, initial, onClose, onSave, onDelete }: Props) {
                   background: "rgba(255,255,255,.03)",
                   border: "1px dashed var(--mc-line)",
                   padding: "7px 10px",
-                  borderRadius: 3,
+                  borderRadius: 0,
                 }}
               >
                 1行に1つずつ入力。MOD の入れ子を防ぐため、依存と競合はここで管理します。

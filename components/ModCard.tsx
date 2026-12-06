@@ -38,7 +38,7 @@ function highlight(text: string, q?: string) {
         style={{
           background: "rgba(242, 201, 76, 0.28)",
           color: "#ffe9a0",
-          borderRadius: 2,
+          borderRadius: 0,
           padding: "0 1px",
         }}
       >
@@ -60,28 +60,27 @@ export function ModCard({
   const cat = categoryMeta(mod.category);
   return (
     <article
-      className="mc-panel fade-in"
+      className="mc-panel mc-card fade-in"
       style={{
         padding: 12,
         display: "flex",
         flexDirection: "column",
         gap: 8,
         position: "relative",
-        borderLeft: `3px solid ${mod.installed ? cat.color : "var(--mc-line)"}`,
-        opacity: mod.installed ? 1 : 0.94,
+        boxShadow: mod.installed ? `inset 4px 0 0 ${cat.color}, 0 4px 0 rgba(0,0,0,.45), 0 10px 26px rgba(0,0,0,.45)` : undefined,
+        opacity: mod.installed ? 1 : 0.92,
         cursor: "pointer",
       }}
       onClick={() => onOpen(mod.id)}
     >
       <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
         <div
-          className="mc-inset"
+          className="mc-inset mc-slot"
           style={{
             padding: 6,
             display: "grid",
             placeItems: "center",
-            background: hexToRgba(cat.color, 0.1),
-            borderColor: hexToRgba(cat.color, 0.25),
+            boxShadow: `inset 0 0 0 2px ${hexToRgba(cat.color, 0.35)}, inset 0 2px 8px rgba(0,0,0,.65)`,
           }}
         >
           <PixelIcon art={CATEGORY_ICONS[mod.category] ?? "cobblestone"} size={28} />
@@ -102,8 +101,9 @@ export function ModCard({
               <span
                 className="mc-chip"
                 style={{
-                  color: "#06140a",
-                  background: "#6ee86e",
+                  color: "#0a1a08",
+                  background: "linear-gradient(180deg,#8bf07e,#4fbf45)",
+                  borderColor: "#1d4d18",
                   fontSize: 10,
                   padding: "0 5px",
                 }}
@@ -179,11 +179,11 @@ export function ModCard({
               style={{
                 fontFamily: "var(--font-pixel)",
                 fontSize: 10.5,
-                color: "var(--mc-dim)",
-                background: "rgba(255,255,255,0.04)",
-                border: "1px solid var(--mc-line-soft)",
+                color: "#c8ced8",
+                background: "#181b21",
+                border: "1px solid #000",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
                 padding: "0 4px",
-                borderRadius: 2,
               }}
             >
               {v}

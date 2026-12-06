@@ -1,41 +1,62 @@
+/* ==================================================================
+   MOD MEMO — Minecraft GUI 風テーマ
+   石/土のドットテクスチャ＋ベベル（押し込み）＋ドットフォントで
+   マイクラの GUI 画面に寄せています。
+   ================================================================== */
+
 :root {
   --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
   --font-pixel: "DotGothic16", "Zen Kaku Gothic New", monospace;
-  --mc-bg: #0f1116;
-  --mc-bg-soft: #171a22;
-  --mc-panel: #1d212b;
-  --mc-panel-2: #232835;
-  --mc-line: #2f3543;
-  --mc-line-soft: #262b37;
-  --mc-text: #e7e9ee;
-  --mc-muted: #9aa3b2;
-  --mc-dim: #6f7889;
-  --mc-accent: #6ee86e;
-  --mc-accent-deep: #3aa03a;
-  --mc-gold: #f2c94c;
-  --mc-red: #e0503f;
-  --mc-blue: #4aa5e8;
+
+  /* ベース（岩盤・深層岩） */
+  --mc-bg: #14161a;
+  --mc-bg-soft: #1b1e24;
+  --mc-panel: #2f333b;
+  --mc-panel-2: #383d47;
+  --mc-line: #4c525e;
+  --mc-line-soft: #3a3f49;
+
+  /* 文字 */
+  --mc-text: #f2f3f5;
+  --mc-muted: #b9bfc9;
+  --mc-dim: #868d99;
+
+  /* アクセント（マイクラの色） */
+  --mc-accent: #5ee65e;
+  --mc-accent-deep: #37a337;
+  --mc-gold: #f5cf4a;
+  --mc-red: #e0523f;
+  --mc-blue: #58b6f0;
   --mc-purple: #b06fe8;
-  --mc-radius: 4px;
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --mc-xp: #7ef04a;
+
+  --mc-radius: 0px;
+  --shadow: none;
+
+  /* テクスチャ（半透明グレイン＋模様） */
+  --tex-panel: url("/tex/noise.png");
+  --tex-deep: url("/tex/noise-soft.png");
+  --tex-grass: url("/tex/grass.png");
+  --tex-bedrock: url("/tex/bedrock.png");
+  --tex-gold: url("/tex/gold.png");
+
+  /* ベベル（ライト/シャドウ） */
+  --bevel-hi: rgba(255, 255, 255, 0.34);
+  --bevel-lo: rgba(0, 0, 0, 0.55);
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
-html,
+html, body { padding: 0; margin: 0; height: 100%; }
+
 body {
-  padding: 0;
-  margin: 0;
-  height: 100%;
-}
-
-body {
-  background:
-    radial-gradient(1200px 600px at 15% -10%, rgba(110, 232, 110, 0.07), transparent 60%),
-    radial-gradient(900px 500px at 90% 0%, rgba(74, 165, 232, 0.07), transparent 55%),
-    var(--mc-bg);
+  background-color: var(--mc-bg);
+  background-image:
+    linear-gradient(rgba(16, 19, 26, 0.88), rgba(11, 13, 18, 0.94)),
+    var(--tex-deep);
+  background-size: auto, 32px 32px;
+  background-repeat: repeat, repeat;
+  background-attachment: fixed;
   color: var(--mc-text);
   font-family: var(--font-body), "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN",
     "Noto Sans JP", Meiryo, system-ui, sans-serif;
@@ -44,250 +65,300 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* マイクラっぽいドット背景 */
+/* テクスチャはドット感を保ち、MODアイコン等の画像は通常描画 */
+img { image-rendering: auto; }
+
+/* 上端は空（夜空）っぽいグラデ */
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto 0;
+  height: 340px;
   pointer-events: none;
-  z-index: 0;
-  opacity: 0.5;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 16px 16px;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(20, 30, 56, 0.55), transparent);
 }
 
-::selection {
-  background: rgba(110, 232, 110, 0.3);
+/* 下端の岩盤 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0 0;
+  height: 22px;
+  pointer-events: none;
+  z-index: -1;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)), var(--tex-bedrock);
+  background-size: auto, 32px 32px;
+  border-top: 3px solid #0b0c0f;
+  opacity: 0.9;
 }
 
-a {
-  color: var(--mc-blue);
-  text-decoration: none;
-  word-break: break-all;
-}
-a:hover {
-  text-decoration: underline;
-}
+::selection { background: rgba(94, 230, 94, 0.35); color: #fff; }
 
-button {
-  font-family: inherit;
-  color: inherit;
-}
+a { color: var(--mc-blue); text-decoration: none; word-break: break-all; }
+a:hover { text-decoration: underline; }
 
-input,
-textarea,
-select {
+button { font-family: inherit; color: inherit; }
+
+/* ---------- 入力欄（マイクラのテキストボックス） ---------- */
+input, textarea, select {
   font-family: inherit;
   font-size: 14px;
   color: var(--mc-text);
-  background: var(--mc-bg-soft);
-  border: 1px solid var(--mc-line);
-  border-radius: var(--mc-radius);
-  padding: 8px 10px;
+  background: #0e1014;
+  border: 2px solid #0a0b0e;
+  border-top-color: #000;
+  border-left-color: #000;
+  border-right-color: #565c68;
+  border-bottom-color: #565c68;
+  border-radius: 0;
+  padding: 7px 9px;
   width: 100%;
   outline: none;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
-input::placeholder,
-textarea::placeholder {
-  color: var(--mc-dim);
-}
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--mc-accent-deep);
-  box-shadow: 0 0 0 3px rgba(110, 232, 110, 0.13);
+input::placeholder, textarea::placeholder { color: #5f6774; }
+input:focus, textarea:focus, select:focus {
+  border-right-color: var(--mc-accent);
+  border-bottom-color: var(--mc-accent);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(94, 230, 94, 0.22);
 }
 
-textarea {
-  resize: vertical;
-  line-height: 1.7;
+select {
+  cursor: pointer;
+  padding: 6px 8px;
+  background-image: linear-gradient(180deg, #2b303a, #20242c);
+  border-color: #0a0b0e;
+  border-right-color: #5a616e;
+  border-bottom-color: #5a616e;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  font-weight: 700;
 }
+select option { background: #1b1e24; color: var(--mc-text); }
+
+textarea { resize: vertical; line-height: 1.7; }
 
 /* ---------- フォント ---------- */
 .font-pixel {
   font-family: var(--font-pixel), "DotGothic16", monospace;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
 }
 
-/* ---------- 共通パーツ ---------- */
+/* ---------- パネル（石ブロックの GUI 枠） ---------- */
 .mc-panel {
-  background: linear-gradient(180deg, var(--mc-panel-2), var(--mc-panel));
-  border: 1px solid var(--mc-line);
-  border-radius: var(--mc-radius);
-  box-shadow: var(--shadow);
+  position: relative;
+  background-color: #3a3f47;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.14)),
+    var(--tex-panel);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  border: 2px solid #0a0b0e;
+  border-top-color: #626873;
+  border-left-color: #626873;
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 4px 0 rgba(0, 0, 0, 0.4),
+    0 10px 26px rgba(0, 0, 0, 0.45);
 }
 
 .mc-inset {
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid var(--mc-line-soft);
-  border-radius: var(--mc-radius);
+  background-color: #191c22;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.34)),
+    var(--tex-deep);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  border: 2px solid #0a0b0e;
+  border-top-color: var(--bevel-lo);
+  border-left-color: var(--bevel-lo);
+  border-right-color: rgba(255, 255, 255, 0.16);
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+  border-radius: 0;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
-/* マイクラのボタン風：下辺を太くしたベベル */
+/* ---------- ボタン（マイクラの 3D ベベル） ---------- */
 .mc-btn {
-  --btn-bg: #2b3140;
-  --btn-bg-hi: #353d4e;
-  --btn-edge: #1b1f29;
+  --btn-bg: #6d7480;
+  --btn-bg-hi: #868e9b;
+  --btn-edge: #2b2f37;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: linear-gradient(180deg, var(--btn-bg-hi) 0%, var(--btn-bg) 55%);
-  border: 1px solid #0c0e13;
-  border-bottom-width: 3px;
-  border-bottom-color: var(--btn-edge);
-  border-radius: var(--mc-radius);
-  padding: 7px 12px;
+  background-color: var(--btn-bg);
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(0, 0, 0, 0.26)),
+    var(--tex-panel);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  border: 2px solid #0a0b0e;
+  border-top-color: var(--bevel-hi);
+  border-left-color: var(--bevel-hi);
+  border-right-color: var(--bevel-lo);
+  border-bottom-color: var(--bevel-lo);
+  border-radius: 0;
+  padding: 8px 14px;
   font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
+  color: #fff;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
   cursor: pointer;
   user-select: none;
-  transition: filter 0.12s ease, transform 0.06s ease;
-  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  transition: filter 0.1s ease, transform 0.05s ease, box-shadow 0.05s ease;
 }
 .mc-btn:hover {
-  filter: brightness(1.18);
+  filter: brightness(1.2);
+  color: #fffbe0;
 }
 .mc-btn:active {
-  transform: translateY(1px);
-  border-bottom-width: 2px;
+  transform: translateY(3px);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0), inset 0 2px 8px rgba(0, 0, 0, 0.5);
+  border-top-color: var(--bevel-lo);
+  border-left-color: var(--bevel-lo);
+  border-right-color: rgba(255, 255, 255, 0.22);
+  border-bottom-color: rgba(255, 255, 255, 0.22);
 }
 .mc-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
   transform: none;
+  filter: grayscale(0.4);
 }
+
+/* 緑（草ブロック） */
 .mc-btn-primary {
-  --btn-bg: #3c9e3c;
-  --btn-bg-hi: #55c455;
-  --btn-edge: #245f24;
-  color: #06140a;
+  --btn-bg: #3f9b3a;
+  --btn-bg-hi: #57c04d;
+  --btn-edge: #21581f;
+  background-color: #3f9b3a;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.22)),
+    var(--tex-grass);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  color: #fff;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
 }
+
+/* 金（ダイヤ/金リンゴ） */
 .mc-btn-gold {
   --btn-bg: #c9a534;
   --btn-bg-hi: #ecc955;
-  --btn-edge: #7d6519;
-  color: #1c1602;
+  background-color: #c9a534;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(0, 0, 0, 0.2)),
+    var(--tex-gold);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  color: #241a00;
+  text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.4);
 }
+
+/* レッドストーン */
 .mc-btn-danger {
   --btn-bg: #a8342a;
   --btn-bg-hi: #cf4838;
-  --btn-edge: #651d16;
-  color: #ffe9e6;
-}
-.mc-btn-ghost {
-  --btn-bg: transparent;
-  --btn-bg-hi: rgba(255, 255, 255, 0.05);
-  --btn-edge: transparent;
-  border: 1px solid var(--mc-line);
-  border-bottom-width: 2px;
-  color: var(--mc-muted);
-}
-.mc-btn-ghost:hover {
-  color: var(--mc-text);
-}
-.mc-btn-sm {
-  padding: 4px 9px;
-  font-size: 12px;
-  border-bottom-width: 2px;
-}
-.mc-btn-sm:active {
-  border-bottom-width: 1px;
+  background-color: #a8342a;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.3)),
+    var(--tex-panel);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  color: #fff2ef;
 }
 
+/* 囲みだけ（GUI のサブボタン） */
+.mc-btn-ghost {
+  --btn-bg: #3a3f49;
+  --btn-bg-hi: #464c58;
+  background-color: #3a3f49;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.3)),
+    var(--tex-panel);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  color: var(--mc-muted);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
+}
+.mc-btn-ghost:hover { color: #fff; }
+
+.mc-btn-sm {
+  padding: 5px 9px;
+  font-size: 12px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+.mc-btn-sm:active { transform: translateY(2px); }
+
+/* ---------- チップ（アイテムスロット風） ---------- */
 .mc-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 1px 7px;
-  border-radius: 2px;
+  border-radius: 0;
   font-size: 11px;
   font-weight: 700;
   line-height: 1.7;
-  border: 1px solid transparent;
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
   white-space: nowrap;
 }
 
-.mc-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #3a4150 transparent;
-}
-.mc-scroll::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
+/* ---------- スクロールバー（マイクラのつまみ） ---------- */
+.mc-scroll { scrollbar-width: thin; scrollbar-color: #6a7180 #14161a; }
+.mc-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
 .mc-scroll::-webkit-scrollbar-thumb {
-  background: #3a4150;
-  border: 2px solid transparent;
-  background-clip: content-box;
-  border-radius: 8px;
+  background-color: #6a7180;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0.26)),
+    var(--tex-panel);
+  background-size: auto, 32px 32px;
+  border: 2px solid #0a0b0e;
+  border-top-color: rgba(255, 255, 255, 0.3);
+  border-left-color: rgba(255, 255, 255, 0.3);
+  border-radius: 0;
 }
 .mc-scroll::-webkit-scrollbar-track {
-  background: transparent;
+  background: #14161a;
+  border: 1px solid #0a0b0e;
 }
 
-.fade-in {
-  animation: fadeIn 0.22s ease both;
-}
+/* ---------- アニメーション ---------- */
+.fade-in { animation: fadeIn 0.18s steps(3) both; }
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
 }
 
-.pop-in {
-  animation: popIn 0.16s ease-out both;
-}
+.pop-in { animation: popIn 0.14s steps(3) both; }
 @keyframes popIn {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
 }
 
-.line-clamp-1 {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.line-clamp-3 {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
+.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---------- レスポンシブ ---------- */
-.form-2col {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.filter-row {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
+.form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 .card-grid {
   display: grid;
@@ -297,120 +368,86 @@ textarea {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin-bottom: 14px;
 }
 
+/* ヘッダー（タイトル画面風） */
 .app-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 22px 0 16px;
+  gap: 14px;
+  padding: 26px 0 18px;
   flex-wrap: wrap;
+}
+.app-header h1 {
+  color: #d8f5d0;
+  text-shadow: 3px 3px 0 #17240f, 0 0 2px #000;
 }
 
 .kbd {
   display: inline-block;
   font-family: var(--font-pixel);
   font-size: 10.5px;
-  line-height: 1.4;
+  line-height: 1.5;
   padding: 0 5px;
-  border: 1px solid var(--mc-line);
-  border-bottom-width: 2px;
-  border-radius: 3px;
-  color: var(--mc-muted);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid #0a0b0e;
+  border-top-color: rgba(255, 255, 255, 0.35);
+  border-left-color: rgba(255, 255, 255, 0.35);
+  border-bottom-width: 3px;
+  border-radius: 0;
+  color: var(--mc-text);
+  background: #4a505c;
+  text-shadow: 1px 1px 0 #000;
   vertical-align: middle;
 }
 
 @media (max-width: 640px) {
-  body {
-    font-size: 13.5px;
-  }
-  .form-2col {
-    grid-template-columns: 1fr;
-  }
-  .app-header {
-    padding: 16px 0 12px;
-    gap: 10px;
-  }
-  .app-header h1 {
-    font-size: 22px !important;
-  }
-  .card-grid {
-    grid-template-columns: 1fr;
-  }
-  .stat-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .hide-mobile {
-    display: none !important;
-  }
-  .filter-tools {
-    justify-content: stretch;
-  }
-  .mc-searchbar {
-    flex: 1 1 100%;
-  }
+  body { font-size: 13.5px; }
+  .form-2col { grid-template-columns: 1fr; }
+  .app-header { padding: 16px 0 12px; gap: 10px; }
+  .app-header h1 { font-size: 22px !important; }
+  .card-grid { grid-template-columns: 1fr; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .hide-mobile { display: none !important; }
+  .filter-tools { justify-content: stretch; }
+  .mc-searchbar { flex: 1 1 100%; }
 }
 
 @media (max-width: 900px) {
-  .hide-tablet {
-    display: none !important;
-  }
+  .hide-tablet { display: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
 }
 
-
-/* ---------- 検索モーダル（MODを検索して取り込む） ---------- */
-.search-split {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-}
-.search-results {
-  flex: 1 1 46%;
-  border-right: 1px solid var(--mc-line);
-}
-.search-detail {
-  flex: 1 1 54%;
-}
+/* ---------- 検索モーダル ---------- */
+.search-split { display: flex; min-height: 0; flex: 1; }
+.search-results { flex: 1 1 46%; border-right: 2px solid rgba(0, 0, 0, 0.5); }
+.search-detail { flex: 1 1 54%; }
 .mc-result-row:hover {
-  background: rgba(255, 255, 255, 0.05) !important;
-  border-color: var(--mc-line) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
 }
-
-/* 入力補完 */
-.mc-suggest {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-}
+.mc-suggest { box-shadow: 0 14px 0 rgba(0, 0, 0, 0.2), 0 20px 40px rgba(0, 0, 0, 0.6); }
 
 @media (max-width: 820px) {
-  /* モバイルでは検索結果と詳細を縦積みに */
-  .search-split {
-    flex-direction: column;
-  }
+  .search-split { flex-direction: column; }
   .search-results {
     flex: 1 1 auto;
     border-right: none;
-    border-bottom: 1px solid var(--mc-line);
+    border-bottom: 2px solid rgba(0, 0, 0, 0.5);
     max-height: 46%;
   }
-  .search-detail {
-    flex: 1 1 auto;
-  }
+  .search-detail { flex: 1 1 auto; }
 }
 
-/* ---------- 検索バー（一覧画面） ---------- */
+/* ---------- 検索バー ---------- */
 .mc-searchbar {
   position: relative;
   display: flex;
@@ -425,13 +462,10 @@ textarea {
   color: var(--mc-dim);
   pointer-events: none;
 }
-.mc-searchbar > input {
-  padding-left: 30px;
-  padding-right: 30px;
-}
+.mc-searchbar > input { padding-left: 30px; padding-right: 30px; }
 .mc-searchbar > .mc-searchbar-clear {
   position: absolute;
-  right: 5px;
+  right: 6px;
   background: none;
   border: none;
   color: var(--mc-dim);
@@ -439,30 +473,12 @@ textarea {
   font-size: 13px;
   padding: 4px 6px;
   line-height: 1;
-  border-radius: 3px;
 }
-.mc-searchbar > .mc-searchbar-clear:hover {
-  color: var(--mc-text);
-  background: rgba(255, 255, 255, 0.06);
-}
+.mc-searchbar > .mc-searchbar-clear:hover { color: var(--mc-text); }
 
-/* 絞り込みチップの行間を詰める */
-.mc-filter-group {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  align-items: center;
-}
+.mc-filter-group { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 
-/* 一覧の空状態 */
-.mc-empty {
-  display: grid;
-  place-items: center;
-  gap: 4px;
-  padding: 40px 20px;
-  text-align: center;
-}
-
+.mc-empty { display: grid; place-items: center; gap: 4px; padding: 40px 20px; text-align: center; }
 
 /* ---------- MOD パック ---------- */
 .pack-columns {
@@ -473,63 +489,78 @@ textarea {
 }
 .pack-column {
   min-width: 0;
-  background: rgba(0, 0, 0, 0.16);
-  border: 1px solid var(--mc-line-soft);
-  border-radius: 4px;
+  background-color: #1d2027;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.26)),
+    var(--tex-deep);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  border: 2px solid #0a0b0e;
+  border-top-color: var(--bevel-lo);
+  border-left-color: var(--bevel-lo);
+  border-right-color: rgba(255, 255, 255, 0.14);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
   padding: 8px;
 }
 
 @media (max-width: 900px) {
-  /* タブレット：クライアント+両方 / サーバー */
-  .pack-columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .pack-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
 @media (max-width: 640px) {
-  /* スマホ：縦積み */
-  .pack-columns {
-    grid-template-columns: 1fr;
-  }
+  .pack-columns { grid-template-columns: 1fr; }
 }
 
-/* メインのタブ（MODメモ / MODパック） */
+/* メインタブ（GUI のタブ） */
 .main-tabs {
   display: flex;
-  gap: 4px;
+  gap: 0;
   margin-bottom: 12px;
-  border-bottom: 1px solid var(--mc-line);
-  padding-bottom: 0;
+  border-bottom: 2px solid #0a0b0e;
+  align-items: flex-end;
 }
 .main-tab {
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
+  background-color: #4a505a;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.2)),
+    var(--tex-panel);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  border: 2px solid #0a0b0e;
+  border-bottom: none;
   color: var(--mc-muted);
-  font-family: inherit;
+  font-family: var(--font-pixel);
   font-size: 13.5px;
   font-weight: 700;
-  padding: 7px 14px;
+  padding: 7px 16px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: -1px;
-  transition: color 0.12s ease, border-color 0.12s ease;
+  margin-right: 3px;
+  margin-bottom: 0;
+  text-shadow: 1px 1px 0 #000;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
-.main-tab:hover {
-  color: var(--mc-text);
-}
+.main-tab:hover { color: #e8f7e4; background-color: #2c313c; }
 .main-tab[aria-selected="true"] {
-  color: var(--mc-accent);
-  border-bottom-color: var(--mc-accent);
+  color: var(--mc-xp);
+  background-color: #3c424f;
+  border-top-color: rgba(255, 255, 255, 0.5);
+  padding-top: 9px;
+  position: relative;
+  z-index: 1;
+  box-shadow: inset 0 2px 0 var(--mc-accent);
 }
 .main-tab .count {
   font-size: 10.5px;
   padding: 0 5px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--mc-dim);
+  background: #0f1115;
+  color: var(--mc-gold);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 /* ダウンロード画面のインライン select */
@@ -539,30 +570,186 @@ textarea {
   font-size: 12px;
   font-family: inherit;
   color: var(--mc-text);
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid var(--mc-line);
-  border-radius: 3px;
+  background-color: #22262e;
+  background-image: linear-gradient(180deg, #2b303a, #20242c);
+  border: 2px solid #0a0b0e;
+  border-right-color: #5a616e;
+  border-bottom-color: #5a616e;
 }
-.mc-select-inline:focus {
-  outline: none;
-  border-color: var(--mc-accent);
-}
+.mc-select-inline:focus { border-color: var(--mc-accent); }
 
-/* ZIP の種類（全体 / クライアント / サーバー） */
+/* ZIP の種類 */
 .zip-variants {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 @media (max-width: 620px) {
-  .zip-variants {
-    grid-template-columns: 1fr;
-  }
+  .zip-variants { grid-template-columns: 1fr; }
 }
 .zip-variant {
-  border: 1px solid var(--mc-line-soft);
-  border-radius: 4px;
+  background-color: #33373f;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.2)),
+    var(--tex-panel);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  border: 2px solid #0a0b0e;
+  border-top-color: var(--bevel-lo);
+  border-left-color: var(--bevel-lo);
+  border-right-color: rgba(255, 255, 255, 0.14);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
   padding: 8px 9px;
   display: flex;
   flex-direction: column;
+}
+
+/* ==================================================================
+   追加分：マイクラ寄せの細部
+   ================================================================== */
+
+/* タイトルロゴ（草ブロック風の縁取り） */
+.mc-logo {
+  color: #e9ffe4;
+  text-shadow:
+    3px 3px 0 #10240c,
+    4px 4px 0 #000,
+    0 0 18px rgba(94, 230, 94, 0.35);
+}
+
+/* ヘッダー下に草ブロックの帯 */
+.mc-titlebar {
+  position: relative;
+  padding-bottom: 14px;
+}
+.mc-titlebar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 12px;
+  background-image:
+    linear-gradient(180deg, rgba(8, 30, 8, 0.15), rgba(8, 30, 8, 0.85)),
+    var(--tex-grass);
+  background-size: auto, 32px 32px;
+  border-top: 3px solid #2d5a24;
+  border-bottom: 3px solid #0a0b0e;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* アイテムスロット（インベントリの 1 マス） */
+.mc-slot {
+  background-color: #1a1d23;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 1), rgba(255, 255, 255, 1)),
+    linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
+    var(--tex-deep);
+  background-size: auto, auto, 32px 32px;
+  background-blend-mode: normal, normal, overlay;
+  background-size: auto, 32px 32px;
+  border: 2px solid #0a0b0e;
+  border-top-color: rgba(0, 0, 0, 0.7);
+  border-left-color: rgba(0, 0, 0, 0.7);
+  border-right-color: rgba(255, 255, 255, 0.1);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+/* カードはマウスオーバーで少し浮く */
+.mc-card {
+  transition: transform 0.08s steps(2), filter 0.12s ease;
+}
+.mc-card:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+/* セレクトや入力のフォーカスをマイクラらしい白枠に */
+select:hover,
+input:hover,
+textarea:hover {
+  border-right-color: #7a8291;
+  border-bottom-color: #7a8291;
+}
+
+/* パネル内の見出しがマイクラの GUI ラベルっぽくなる */
+.mc-panel h2,
+.mc-panel h3 {
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* ハート/XP バー風の区切り */
+hr,
+.mc-hr {
+  border: none;
+  height: 2px;
+  background: #0a0b0e;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* チェックボックス（マイクラの GUI 風） */
+.mc-check {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  flex: none;
+  cursor: pointer;
+  background: #14171c !important;
+  border: 2px solid #0a0b0e !important;
+  border-top-color: #000 !important;
+  border-left-color: #000 !important;
+  border-right-color: #6b727f !important;
+  border-bottom-color: #6b727f !important;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7) !important;
+  position: relative;
+}
+.mc-check:checked {
+  background: #2f7a2b !important;
+  border-right-color: #8de07f !important;
+  border-bottom-color: #8de07f !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), 0 0 8px rgba(94, 230, 94, 0.35) !important;
+}
+.mc-check:checked::after {
+  content: "✓";
+  position: absolute;
+  inset: -3px 0 0 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 16px;
+  color: #eaffe4;
+  text-shadow: 1px 1px 0 #0d2b0a;
+}
+.mc-check:focus-visible {
+  outline: 2px solid var(--mc-accent);
+  outline-offset: 1px;
+}
+
+/* ラベル付きの小見出し（GUI のラベル） */
+.mc-label {
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--mc-muted);
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* ヘッダー下の XP バー風ライン */
+.mc-xpbar {
+  position: relative;
+  height: 8px;
+  background: #0d0f13;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.mc-xpbar > span {
+  position: absolute;
+  inset: 1px auto 1px 1px;
+  background: linear-gradient(180deg, #b6ff7a, #57c22f 55%, #2e8517);
+  box-shadow: 0 0 10px rgba(126, 240, 74, 0.55);
 }

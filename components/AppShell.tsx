@@ -611,13 +611,15 @@ export function AppShell() {
             left: "50%",
             transform: "translateX(-50%)",
             zIndex: 90,
-            background: "#20252f",
-            border: "1px solid var(--mc-line)",
-            borderLeft: "3px solid var(--mc-accent)",
+            background: "#2b3038",
+            border: "2px solid #0a0b0e",
+            borderTopColor: "var(--mc-gold)",
+            borderLeftColor: "var(--mc-gold)",
             padding: "9px 16px",
-            borderRadius: 4,
             fontSize: 13,
-            boxShadow: "0 10px 30px rgba(0,0,0,.5)",
+            fontWeight: 700,
+            textShadow: "1px 1px 0 #000",
+            boxShadow: "0 4px 0 rgba(0,0,0,.5), 0 12px 30px rgba(0,0,0,.6)",
             maxWidth: "calc(100vw - 32px)",
           }}
         >
@@ -642,26 +644,25 @@ function Header({
   providerStatus: ProviderStatus | null;
 }) {
   return (
-    <header className="app-header">
+    <header className="app-header mc-titlebar">
       <div
-        className="mc-panel"
-        style={{ padding: 7, display: "grid", placeItems: "center" }}
+        className="mc-inset mc-slot"
+        style={{ padding: 8, display: "grid", placeItems: "center" }}
         aria-hidden
       >
-        <PixelIcon art={ITEM_ART["crafting-table"]} size={38} />
+        <PixelIcon art={ITEM_ART["crafting-table"]} size={40} />
       </div>
       <div style={{ flex: 1, minWidth: 200 }}>
         <h1
-          className="font-pixel"
+          className="font-pixel mc-logo"
           style={{
             margin: 0,
-            fontSize: 26,
-            lineHeight: 1.15,
-            letterSpacing: "0.02em",
-            textShadow: "0 2px 0 #000, 0 0 22px rgba(110,232,110,.18)",
+            fontSize: 28,
+            lineHeight: 1.1,
+            letterSpacing: "0.04em",
           }}
         >
-          MOD MEMO
+          MOD&nbsp;MEMO
         </h1>
         <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--mc-muted)" }}>
           マイクラ MOD の導入メモ・相性/競合・バージョン対応をひとまとめに
@@ -690,7 +691,7 @@ function Header({
                   style={{
                     width: 5,
                     height: 5,
-                    borderRadius: 1,
+                    borderRadius: 0,
                     background: configured ? meta.color : "var(--mc-dim)",
                   }}
                 />
@@ -723,7 +724,7 @@ function Header({
             style={{
               width: 6,
               height: 6,
-              borderRadius: 1,
+              borderRadius: 0,
               background:
                 saveState === "error"
                   ? "var(--mc-red)"
@@ -782,14 +783,19 @@ function StatCard({
     <div
       className="mc-panel"
       style={{
-        padding: "9px 12px",
+        padding: "8px 10px",
         display: "flex",
         alignItems: "center",
         gap: 9,
-        background: `linear-gradient(180deg, ${hexToRgba(color, 0.09)}, transparent), linear-gradient(180deg, var(--mc-panel-2), var(--mc-panel))`,
+        boxShadow: `inset 0 0 0 1px ${hexToRgba(color, 0.18)}, 0 4px 0 rgba(0,0,0,.45)`,
       }}
     >
-      <PixelIcon art={icon} size={22} />
+      <span
+        className="mc-inset"
+        style={{ padding: 4, display: "grid", placeItems: "center", boxShadow: `inset 0 0 0 1px ${hexToRgba(color, 0.3)}` }}
+      >
+        <PixelIcon art={icon} size={20} />
+      </span>
       <div>
         <div
           className="font-pixel"
@@ -1024,7 +1030,8 @@ function FilterBar({
             type="checkbox"
             checked={filters.installedOnly}
             onChange={(e) => setFilters((f) => ({ ...f, installedOnly: e.target.checked }))}
-            style={{ width: 14, height: 14, accentColor: "#6ee86e", padding: 0 }}
+            className="mc-check"
+            style={{ accentColor: "#6ee86e" }}
           />
           導入済みのみ
         </label>
@@ -1043,7 +1050,8 @@ function FilterBar({
             type="checkbox"
             checked={filters.favoritesOnly}
             onChange={(e) => setFilters((f) => ({ ...f, favoritesOnly: e.target.checked }))}
-            style={{ width: 14, height: 14, accentColor: "#f2c94c", padding: 0 }}
+            className="mc-check"
+            style={{ accentColor: "#f2c94c" }}
           />
           お気に入り
         </label>

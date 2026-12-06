@@ -127,7 +127,7 @@ export function DownloadMod({ mod, onClose, onDone }: Props) {
         position: "fixed",
         inset: 0,
         zIndex: 60,
-        background: "rgba(5,7,10,.82)",
+        background: "rgba(4,6,9,.86)",
         backdropFilter: "blur(3px)",
         display: "grid",
         placeItems: "center",
@@ -330,7 +330,7 @@ export function DownloadMod({ mod, onClose, onDone }: Props) {
                   height: 8,
                   background: "rgba(0,0,0,.35)",
                   border: "1px solid var(--mc-line-soft)",
-                  borderRadius: 2,
+                  borderRadius: 0,
                   overflow: "hidden",
                 }}
               >

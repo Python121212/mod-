@@ -300,7 +300,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
                   height: 8,
                   background: "rgba(0,0,0,.35)",
                   border: "1px solid var(--mc-line-soft)",
-                  borderRadius: 2,
+                  borderRadius: 0,
                   overflow: "hidden",
                 }}
               >
@@ -357,7 +357,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
                     padding: "6px 8px",
                     border: "1px solid var(--mc-line-soft)",
                     borderLeft: `3px solid ${SIDE_COLOR[pm.side]}`,
-                    borderRadius: 3,
+                    borderRadius: 0,
                     background: "rgba(255,255,255,.02)",
                   }}
                 >

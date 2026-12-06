@@ -122,7 +122,7 @@ export function ModDetail({
         position: "fixed",
         inset: 0,
         zIndex: 50,
-        background: "rgba(5, 7, 10, 0.7)",
+        background: "rgba(4, 6, 9, 0.82)",
         backdropFilter: "blur(3px)",
         display: "grid",
         placeItems: "center",
@@ -144,8 +144,8 @@ export function ModDetail({
         <div
           style={{
             padding: "14px 16px",
-            borderBottom: "1px solid var(--mc-line)",
-            background: `linear-gradient(180deg, ${hexToRgba(cat.color, 0.13)}, transparent)`,
+            borderBottom: "2px solid #0a0b0e",
+            background: `linear-gradient(180deg, ${hexToRgba(cat.color, 0.16)}, rgba(0,0,0,.2))`,
           }}
         >
           <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
@@ -168,10 +168,11 @@ export function ModDetail({
                   style={{
                     fontSize: 12,
                     color: "var(--mc-dim)",
-                    background: "rgba(0,0,0,.25)",
+                    background: "#14171c",
                     padding: "1px 6px",
-                    borderRadius: 3,
-                    border: "1px solid var(--mc-line-soft)",
+                    borderRadius: 0,
+                    border: "1px solid #000",
+                    boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
                   }}
                 >
                   {mod.modId}
