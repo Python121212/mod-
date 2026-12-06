@@ -13,9 +13,24 @@ export function isProvider(v: string | null | undefined): v is ApiProvider {
 }
 
 export function providerStatus() {
+  /* キーの「形」だけを診断情報として返す（値そのものは絶対に返さない） */
+  const raw = process.env.CURSEFORGE_API_KEY?.trim() ?? "";
+  const isCoreKey = raw.startsWith("$2a$") || raw.startsWith("$2b$");
+  const looksLikePat = raw.startsWith("cfc_pat_");
   return {
     modrinth: { configured: true, requiresKey: false },
-    curseforge: { configured: hasCurseforgeKey(), requiresKey: true },
+    curseforge: {
+      configured: raw.length > 0,
+      requiresKey: true,
+      keyLength: raw.length,
+      keyKind: !raw
+        ? "unset"
+        : isCoreKey
+          ? "core"
+          : looksLikePat
+            ? "personal_access_token" // ← これは API では使えない
+            : "unknown",
+    },
   };
 }
 

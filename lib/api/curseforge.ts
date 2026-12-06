@@ -194,7 +194,7 @@ function mapError(err: unknown): never {
     const status = err.status;
     throw new ApiError(
       status === 403
-        ? "CurseForge APIキーが無効、または権限がありません。キーを確認してください。"
+        ? "CurseForge がキーを拒否しました（403）。よくある原因: ①キーがまだ CurseForge の承認待ち ②Personal Access Token(cfc_pat_...) を使っている（API不可）③キーが失効/無効。console.curseforge.com の API Keys で「承認済みの Core API キー」を確認してください。"
         : status === 404
           ? "CurseForge で該当するMODが見つかりませんでした。"
           : status === 429
