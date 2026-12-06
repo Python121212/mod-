@@ -41,7 +41,6 @@ export async function GET(request: Request) {
         { status }
       );
     }
-    console.error("[api/mc/search] unexpected error:", err);
     return NextResponse.json(
       { error: "検索中に予期しないエラーが発生しました。", code: "internal_error", provider },
       { status: 500 }

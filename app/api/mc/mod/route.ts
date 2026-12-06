@@ -39,7 +39,6 @@ export async function GET(request: Request) {
         { status }
       );
     }
-    console.error("[api/mc/mod] unexpected error:", err);
     return NextResponse.json(
       { error: "MOD情報の取得中に予期しないエラーが発生しました。", code: "internal_error", provider },
       { status: 500 }

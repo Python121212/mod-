@@ -1,5 +1,5 @@
-import { ModerinthApiError, ModrinthV2Client } from "@xmcl/modrinth";
-import { ApiError, getBase, markdownToText } from "./http";
+import { ModrinthV2Client } from "@xmcl/modrinth";
+import { getBase, markdownToText } from "./http";
 import {
   uniqueSortedVersions,
   type ApiDependency,
@@ -18,22 +18,12 @@ import {
  */
 const PROVIDER = "modrinth" as const;
 
-/**
- * SDK は baseUrl の後ろに `/v2/...` を自動付与する。
- * そのため baseUrl には `/v2` を含めない（既定: https://api.modrinth.com）。
- * MODRINTH_API_BASE に `/v2` が含まれていても安全に剥がす。
- */
-function apiBase(): string {
-  const raw = getBase("MODRINTH_API_BASE", "https://api.modrinth.com");
-  return raw.replace(/\/v2\/?$/, "").replace(/\/+$/, "");
-}
-
 let cached: ModrinthV2Client | null = null;
 
 function client(): ModrinthV2Client {
   if (cached) return cached;
   cached = new ModrinthV2Client({
-    baseUrl: apiBase(),
+    baseUrl: getBase("MODRINTH_API_BASE", "https://api.modrinth.com/v2"),
     headers: {
       "User-Agent":
         process.env.MODRINTH_USER_AGENT ||
@@ -81,25 +71,6 @@ function sortChannel(t: string): ApiVersion["channel"] {
   return t === "release" || t === "beta" || t === "alpha" ? t : "unknown";
 }
 
-/** SDK のエラーを日本語の ApiError に変換 */
-function mapError(err: unknown): never {
-  if (err instanceof ApiError) throw err;
-  if (err instanceof ModerinthApiError) {
-    const status = err.status;
-    throw new ApiError(
-      status === 404
-        ? "Modrinth で該当するMODが見つかりませんでした。"
-        : status === 429
-          ? "Modrinth のレート制限に達しました。しばらく待ってから再試行してください。"
-          : `Modrinth API エラー (HTTP ${status})`,
-      status,
-      PROVIDER,
-      status === 404 ? "not_found" : status === 429 ? "rate_limited" : "upstream_error"
-    );
-  }
-  throw err;
-}
-
 /* ---------------------------------------------------------------- */
 /* 検索                                                              */
 /* ---------------------------------------------------------------- */
@@ -121,18 +92,13 @@ export async function searchModrinth(params: ApiSearchParams): Promise<ApiSearch
           ? "follows"
           : "relevance";
 
-  let data;
-  try {
-    data = await client().searchProjects({
-      query: params.q?.trim() || undefined,
-      facets: params.q?.trim() ? JSON.stringify(facets) : undefined,
-      limit,
-      offset,
-      index,
-    });
-  } catch (err) {
-    return mapError(err);
-  }
+  const data = await client().searchProjects({
+    query: params.q?.trim() || undefined,
+    facets: params.q?.trim() ? JSON.stringify(facets) : undefined,
+    limit,
+    offset,
+    index,
+  });
 
   const hits: ApiSearchHit[] = data.hits.map((h) => ({
     provider: PROVIDER,
@@ -168,16 +134,10 @@ export async function searchModrinth(params: ApiSearchParams): Promise<ApiSearch
 export async function getModrinthProject(idOrSlug: string): Promise<ApiModDetail> {
   const c = client();
 
-  let project: Awaited<ReturnType<ModrinthV2Client["getProject"]>>;
-  let versions: Awaited<ReturnType<ModrinthV2Client["getProjectVersions"]>>;
-  try {
-    [project, versions] = await Promise.all([
-      c.getProject(encodeURIComponent(idOrSlug)),
-      c.getProjectVersions(encodeURIComponent(idOrSlug)).catch(() => []),
-    ]);
-  } catch (err) {
-    return mapError(err);
-  }
+  const [project, versions] = await Promise.all([
+    c.getProject(encodeURIComponent(idOrSlug)),
+    c.getProjectVersions(encodeURIComponent(idOrSlug)).catch(() => []),
+  ]);
 
   /* 依存の project_id を名前に解決（最大12件・失敗しても致命にしない） */
   const depIds = new Set<string>();
