@@ -21,6 +21,8 @@ type Props = {
   onAddToPack?: (packId: string, side: "client" | "both" | "server") => void;
   /** jar をダウンロード（未指定ならボタン非表示） */
   onDownload?: (mod: ModEntry) => void;
+  /** 共有メモの閲覧中：編集系ボタンを出さない */
+  readOnly?: boolean;
 };
 
 function Section({
@@ -96,6 +98,7 @@ export function ModDetail({
   packs,
   onAddToPack,
   onDownload,
+  readOnly = false,
 }: Props) {
   const [showPackPicker, setShowPackPicker] = useState(false);
   useEffect(() => {
@@ -201,14 +204,16 @@ export function ModDetail({
               </div>
             </div>
             <div style={{ display: "flex", gap: 4, alignItems: "flex-start" }}>
-              <button
-                className="mc-btn mc-btn-ghost mc-btn-sm"
-                onClick={() => onToggleFavorite(mod.id)}
-                title={mod.favorite ? "お気に入り解除" : "お気に入り"}
-                style={{ color: mod.favorite ? "var(--mc-gold)" : "var(--mc-dim)", fontSize: 15 }}
-              >
-                {mod.favorite ? "★" : "☆"}
-              </button>
+              {!readOnly && (
+                <button
+                  className="mc-btn mc-btn-ghost mc-btn-sm"
+                  onClick={() => onToggleFavorite(mod.id)}
+                  title={mod.favorite ? "お気に入り解除" : "お気に入り"}
+                  style={{ color: mod.favorite ? "var(--mc-gold)" : "var(--mc-dim)", fontSize: 15 }}
+                >
+                  {mod.favorite ? "★" : "☆"}
+                </button>
+              )}
               <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onClose} aria-label="閉じる">
                 ✕
               </button>
@@ -488,12 +493,14 @@ export function ModDetail({
             flexWrap: "wrap",
           }}
         >
-          <button
-            className={`mc-btn ${mod.installed ? "" : "mc-btn-primary"}`}
-            onClick={() => onToggleInstalled(mod.id)}
-          >
-            {mod.installed ? "導入済みを解除" : "✓ 導入済みにする"}
-          </button>
+          {!readOnly && (
+            <button
+              className={`mc-btn ${mod.installed ? "" : "mc-btn-primary"}`}
+              onClick={() => onToggleInstalled(mod.id)}
+            >
+              {mod.installed ? "導入済みを解除" : "✓ 導入済みにする"}
+            </button>
+          )}
 
           {packs && packs.length > 0 && onAddToPack && (
             <div style={{ position: "relative", display: "inline-block" }}>
@@ -585,14 +592,16 @@ export function ModDetail({
             </div>
           )}
           <div style={{ flex: 1 }} />
-          {onDownload && (
+          {onDownload && !readOnly && (
             <button className="mc-btn" onClick={() => onDownload(mod)} title="jar ファイルを保存">
               ⬇ jar
             </button>
           )}
-          <button className="mc-btn mc-btn-gold" onClick={() => onEdit(mod)}>
-            編集
-          </button>
+          {!readOnly && (
+            <button className="mc-btn mc-btn-gold" onClick={() => onEdit(mod)}>
+              編集
+            </button>
+          )}
         </div>
       </div>
     </div>

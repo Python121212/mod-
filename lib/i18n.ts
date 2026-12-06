@@ -88,6 +88,68 @@ export const DICT: Dict = {
   "filter.import": { ja: "読み込み", en: "Import" },
   "filter.reset": { ja: "リセット", en: "Reset" },
   "filter.count": { ja: "件", en: "items" },
+
+  /* ---------- 共有リンク ---------- */
+  "share.button": { ja: "共有", en: "Share" },
+  "share.title": { ja: "共有リンクを作る", en: "Create a share link" },
+  "share.subtitle": {
+    ja: "サーバーには保存されません。リンクの中にメモが入ります。",
+    en: "Nothing is stored on a server. The memo lives inside the link.",
+  },
+  "share.pick": { ja: "リンクに含める MOD", en: "MODs in this link" },
+  "share.selectAll": { ja: "すべて選ぶ", en: "Select all" },
+  "share.deselectAll": { ja: "すべて外す", en: "Deselect all" },
+  "share.includePacks": {
+    ja: "MOD パックも含める（{n} 件）",
+    en: "Include MOD packs too ({n})",
+  },
+  "share.linkLabel": { ja: "共有リンク", en: "Share link" },
+  "share.copy": { ja: "リンクをコピー", en: "Copy link" },
+  "share.copied": { ja: "コピーしました", en: "Copied" },
+  "share.share": { ja: "共有…", en: "Share…" },
+  "share.nativeText": {
+    ja: "MOD MEMO のメモ {n} 件を共有します",
+    en: "{n} MOD notes shared with you",
+  },
+  "share.summary": {
+    ja: "MOD {m} 件 / パック {p} 件・リンクの長さ",
+    en: "{m} MODs / {p} packs · link length",
+  },
+  "share.tooLong": {
+    ja: "長すぎるため一部のアプリでは開けないことがあります。MOD を減らしてください。",
+    en: "This may be too long for some apps. Deselect a few MODs.",
+  },
+  "share.empty": {
+    ja: "共有できるメモがまだありません。",
+    en: "There are no notes to share yet.",
+  },
+  "share.noMods": { ja: "MOD メモはありません", en: "No MOD notes" },
+
+  "share.previewLabel": {
+    ja: "共有されたメモ（プレビュー）",
+    en: "Shared notes (preview)",
+  },
+  "share.bannerTitle": {
+    ja: "共有された MOD メモを表示中",
+    en: "Viewing a shared set of MOD notes",
+  },
+  "share.bannerBody": {
+    ja: "MOD {m} 件 / パック {p} 件。あなたのメモにはまだ入っていません。",
+    en: "{m} MODs / {p} packs. Not added to your notes yet.",
+  },
+  "share.bannerImport": {
+    ja: "自分のメモに取り込む",
+    en: "Add to my notes",
+  },
+  "share.bannerDismiss": { ja: "閉じる", en: "Dismiss" },
+  "share.imported": {
+    ja: "{m} 件の MOD と {p} 件のパックを取り込みました",
+    en: "Added {m} MODs and {p} packs",
+  },
+  "share.linkInvalid": {
+    ja: "共有リンクを読み取れませんでした。リンクが途中で切れていないか確認してください。",
+    en: "Could not read the share link. Check that the link was not cut short.",
+  },
   "filter.clearConditions": { ja: "条件クリア", en: "Clear filters" },
 
   /* ---------- 検索モーダル ---------- */
@@ -145,6 +207,7 @@ export const DICT: Dict = {
   /* ---------- カード ---------- */
   "card.installed": { ja: "✓ 導入済み", en: "✓ Installed" },
   "card.install": { ja: "導入する", en: "Install" },
+  "card.details": { ja: "詳細を見る", en: "View details" },
   "card.installedShort": { ja: "導入済", en: "Installed" },
   "card.notInstalled": { ja: "未導入", en: "Not installed" },
   "card.noDescription": { ja: "（説明なし）", en: "(no description)" },

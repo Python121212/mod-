@@ -28,6 +28,8 @@ type Props = {
   /** カードから直接削除（確認ダイアログは呼び出し側） */
   onDelete?: (mod: ModEntry) => void;
   query?: string;
+  /** 共有プレビューなど、自分のデータではないカード（操作ボタンを隠す） */
+  readOnly?: boolean;
 };
 
 function highlight(text: string, q?: string) {
@@ -60,6 +62,7 @@ export function ModCard({
   onDownload,
   onDelete,
   query,
+  readOnly = false,
 }: Props) {
   const cat = categoryMeta(mod.category);
   const { t, locale } = useI18n();
@@ -225,7 +228,7 @@ export function ModCard({
               ✕
             </button>
           )}
-          {onDownload && (
+          {onDownload && !readOnly && (
             <button
               className="mc-btn mc-btn-sm"
               title={t("card.downloadJar")}
@@ -241,16 +244,29 @@ export function ModCard({
               ⬇
             </button>
           )}
-          <button
-            className={`mc-btn mc-btn-sm ${mod.installed ? "" : "mc-btn-primary"}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleInstalled(mod.id);
-            }}
-            style={{ fontSize: 11 }}
-          >
-            {mod.installed ? t("card.installedShort") : t("card.install")}
-          </button>
+          {readOnly ? (
+            <button
+              className="mc-btn mc-btn-sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(mod.id);
+              }}
+              style={{ fontSize: 11 }}
+            >
+              {t("card.details")}
+            </button>
+          ) : (
+            <button
+              className={`mc-btn mc-btn-sm ${mod.installed ? "" : "mc-btn-primary"}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleInstalled(mod.id);
+              }}
+              style={{ fontSize: 11 }}
+            >
+              {mod.installed ? t("card.installedShort") : t("card.install")}
+            </button>
+          )}
         </div>
       </div>
     </article>

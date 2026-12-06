@@ -182,6 +182,22 @@ export function useMemoStore() {
 
   const exportJson = useCallback(() => JSON.stringify(data, null, 2), [data]);
 
+  /** 共有リンクから取り込む（既存データは残したまま追加する） */
+  const importMerge = useCallback(
+    (incoming: { mods: ModEntry[]; packs: ModPack[] }) => {
+      setData((prev) => {
+        const modIds = new Set(prev.mods.map((m) => m.id));
+        const packIds = new Set(prev.packs.map((p) => p.id));
+        return {
+          ...prev,
+          mods: [...incoming.mods.filter((m) => !modIds.has(m.id)), ...prev.mods],
+          packs: [...incoming.packs.filter((p) => !packIds.has(p.id)), ...prev.packs],
+        };
+      });
+    },
+    []
+  );
+
   /* ---------------- パック操作 ---------------- */
 
   const upsertPack = useCallback((pack: ModPack) => {
@@ -293,5 +309,6 @@ export function useMemoStore() {
     setPackModRequired,
     importJson,
     exportJson,
+    importMerge,
   };
 }

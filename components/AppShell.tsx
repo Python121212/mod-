@@ -22,11 +22,13 @@ import { ModEditor } from "./ModEditor";
 import { ConfirmDialog, type ConfirmState } from "./ConfirmDialog";
 import { CategoryChip, LoaderChip } from "./Chips";
 import { ModSearch } from "./curseforge/ModSearch";
+import { ShareDialog, SharedBanner } from "./ShareDialog";
 import { PackList } from "./PackList";
 import { PackView, newPack } from "./PackView";
 import { PROVIDER_META } from "./curseforge/ProviderBadge";
 import { fetchStatus, type ProviderStatus } from "@/lib/api/client";
 import { isSoundEnabled, setSoundEnabled, subscribeSound } from "@/lib/sfx";
+import { readShareFromLocation, remapIds } from "@/lib/share";
 import { useClickSound } from "./useClickSound";
 import { setLocale, translate as tr, useI18n, type Locale } from "@/lib/i18n";
 
@@ -77,6 +79,13 @@ export function AppShell() {
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [importText, setImportText] = useState("");
   const [toast, setToast] = useState("");
+  /** 共有ダイアログ */
+  const [showShare, setShowShare] = useState(false);
+  /** URL から読み取った共有データ（未取り込み） */
+  const [shared, setShared] = useState<{
+    mods: ModEntry[];
+    packs: ModPack[];
+  } | null>(null);
   const [downloadMod, setDownloadMod] = useState<ModEntry | null>(null);
   /** 一覧の検索語を API 検索へ引き継ぐ */
   const [apiSeedQuery, setApiSeedQuery] = useState("");
@@ -115,10 +124,15 @@ export function AppShell() {
   };
 
   /* 詳細は常に最新データを参照 */
-  const detailLive = useMemo(
-    () => (detail ? data.mods.find((m) => m.id === detail.id) ?? null : null),
-    [detail, data.mods]
-  );
+  const detailLive = useMemo(() => {
+    if (!detail) return null;
+    return (
+      data.mods.find((m) => m.id === detail.id) ??
+      /* 共有で見ているだけの MOD は自分のデータにまだ無い */
+      shared?.mods.find((m) => m.id === detail.id) ??
+      null
+    );
+  }, [detail, data.mods, shared]);
 
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -159,6 +173,29 @@ export function AppShell() {
     const t = setTimeout(() => setToast(""), 2200);
     return () => clearTimeout(t);
   }, [toast]);
+
+  /* ---- 共有リンク（#s=...）を開いたときの処理 ---- */
+  useEffect(() => {
+    const data = readShareFromLocation();
+    if (!data) return;
+    setShared(data);
+    /* 共有 URL のトークンは履歴から消す（再読み込みで毎回バナーを出さない） */
+    try {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch {
+      /* noop */
+    }
+  }, []);
+
+  const importShared = () => {
+    if (!shared) return;
+    const merged = remapIds(shared, data);
+    store.importMerge(merged);
+    setShared(null);
+    showToast(
+      tr(locale, "share.imported", { m: merged.mods.length, p: merged.packs.length })
+    );
+  };
 
   /* 全てのバージョン候補 */
   const allVersions = useMemo(() => {
@@ -282,8 +319,42 @@ export function AppShell() {
         providerStatus={providerStatus}
         soundOn={soundOn}
         onToggleSound={() => setSoundEnabled(!soundOn)}
+        onShare={() => setShowShare(true)}
         locale={locale}
       />
+
+          {shared && (
+            <>
+              <SharedBanner
+                count={{ mods: shared.mods.length, packs: shared.packs.length }}
+                locale={locale}
+                onImport={importShared}
+                onDismiss={() => setShared(null)}
+              />
+              <div style={{ margin: "4px 0 16px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--mc-muted)" }}>
+                    {tr(locale, "share.previewLabel")}
+                  </span>
+                  <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
+                    {shared.mods.length} MOD / {shared.packs.length} pack
+                  </span>
+                </div>
+                <div className="card-grid">
+                  {shared.mods.map((m) => (
+                    <ModCard
+                      key={m.id}
+                      mod={m}
+                      readOnly
+                      onOpen={() => setDetail(m)}
+                      onToggleInstalled={() => {}}
+                      onToggleFavorite={() => {}}
+                    />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
 
           <StatsBar stats={stats} locale={locale} />
 
@@ -507,6 +578,7 @@ export function AppShell() {
       {/* モーダル */}
       <ModDetail
         mod={detailLive}
+        readOnly={!!detailLive && !data.mods.some((m) => m.id === detailLive.id)}
         onClose={() => setDetail(null)}
         onEdit={(m) => {
           setEditing(m);
@@ -668,6 +740,14 @@ export function AppShell() {
         }}
       />
 
+      <ShareDialog
+        open={showShare}
+        data={data}
+        locale={locale}
+        onClose={() => setShowShare(false)}
+        onToast={showToast}
+      />
+
       {toast && (
         <div
           role="status"
@@ -691,6 +771,7 @@ function Header({
   providerStatus,
   soundOn,
   onToggleSound,
+  onShare,
   locale,
 }: {
   saveState: "idle" | "saved" | "error";
@@ -699,6 +780,7 @@ function Header({
   providerStatus: ProviderStatus | null;
   soundOn: boolean;
   onToggleSound: () => void;
+  onShare: () => void;
   locale: Locale;
 }) {
   return (
@@ -838,6 +920,14 @@ function Header({
             ? tr(locale, "app.saved")
             : tr(locale, "app.autosave")}
         </span>
+        <button
+          className="mc-btn"
+          onClick={onShare}
+          title={tr(locale, "share.title")}
+          style={{ borderColor: "#3f5a2f" }}
+        >
+          <PixelIcon art="emerald" size={15} /> {tr(locale, "share.button")}
+        </button>
         <button
           className="mc-btn"
           onClick={onApiSearch}
