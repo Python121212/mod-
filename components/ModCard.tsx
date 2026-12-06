@@ -24,6 +24,8 @@ type Props = {
   onToggleInstalled: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   onDownload?: (mod: ModEntry) => void;
+  /** カードから直接削除（確認ダイアログは呼び出し側） */
+  onDelete?: (mod: ModEntry) => void;
   query?: string;
 };
 
@@ -55,6 +57,7 @@ export function ModCard({
   onToggleInstalled,
   onToggleFavorite,
   onDownload,
+  onDelete,
   query,
 }: Props) {
   const cat = categoryMeta(mod.category);
@@ -200,6 +203,24 @@ export function ModCard({
         </div>
 
         <div style={{ display: "flex", gap: 4 }}>
+          {onDelete && (
+            <button
+              className="mc-btn mc-btn-sm mc-btn-ghost"
+              title="このMODメモを削除"
+              aria-label={`${mod.name} のメモを削除`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(mod);
+              }}
+              style={{
+                fontSize: 11,
+                padding: "2px 6px",
+                color: "#e8796a",
+              }}
+            >
+              ✕
+            </button>
+          )}
           {onDownload && (
             <button
               className="mc-btn mc-btn-sm"

@@ -98,6 +98,19 @@ export function AppShell() {
     confirmResolve.current = null;
     setConfirmState(null);
   };
+  /** MODメモ削除（グリッド・リスト共通）。確認ダイアログを挟む */
+  const deleteModWithConfirm = async (m: ModEntry) => {
+    const ok = await ask({
+      title: "メモを削除",
+      body: `「${m.name}」のメモを削除しますか？`,
+      okLabel: "削除",
+      danger: true,
+    });
+    if (!ok) return;
+    store.removeMod(m.id);
+    setDetail(null);
+    showToast("MODメモを削除しました");
+  };
 
   /* 詳細は常に最新データを参照 */
   const detailLive = useMemo(
@@ -399,6 +412,7 @@ export function AppShell() {
                   onToggleInstalled={store.toggleInstalled}
                   onToggleFavorite={store.toggleFavorite}
                   onDownload={setDownloadMod}
+                  onDelete={deleteModWithConfirm}
                 />
               ))}
             </div>
@@ -409,6 +423,7 @@ export function AppShell() {
               onToggleInstalled={store.toggleInstalled}
               onToggleFavorite={store.toggleFavorite}
               onDownload={setDownloadMod}
+              onDelete={deleteModWithConfirm}
             />
           )}
             </>
@@ -1143,12 +1158,14 @@ function ModTable({
   onToggleInstalled,
   onToggleFavorite,
   onDownload,
+  onDelete,
 }: {
   mods: ModEntry[];
   onOpen: (m: ModEntry) => void;
   onToggleInstalled: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   onDownload?: (m: ModEntry) => void;
+  onDelete?: (m: ModEntry) => void;
 }) {
   return (
     <div className="mc-panel" style={{ overflow: "hidden" }}>
@@ -1274,6 +1291,20 @@ function ModTable({
                   >
                     {m.favorite ? "★" : "☆"}
                   </button>
+                  {onDelete && (
+                    <button
+                      className="mc-btn mc-btn-ghost mc-btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete(m);
+                      }}
+                      aria-label={`${m.name} のメモを削除`}
+                      title="このMODメモを削除"
+                      style={{ marginLeft: 4, color: "#e8796a" }}
+                    >
+                      ✕
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
