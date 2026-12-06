@@ -64,6 +64,19 @@ npm run dev
 Vercel では **Settings → Environment Variables → `CURSEFORGE_API_KEY`** を追加し、**Redeploy** してください。
 未設定の場合、CurseForge は「キー未設定」と表示され、Modrinth のみ利用できます。
 
+### CurseForge キーが「検索だけ 403」になる場合
+
+CurseForge はキーを**エンドポイント単位で承認**します。キー自体は有効でも
+`GET /v1/mods/search` だけが `403 "API Key missing or invalid"` を返すことがあります
+（同じキーで `GET /v1/mods/{id}` / `/files` / `/categories` は 200）。
+
+- 確認: `GET /api/mc/status?probe=1` → `curseforge.probe.searchAllowed` が `false` なら該当
+- 対処: console.curseforge.com でキーを再発行すると通ることがあります
+- それまでの代替: 検索画面の **「IDで直接取得」** に数字のプロジェクトIDを入力
+  （JEI=238222 / Create=328085 など）。詳細・ファイル・依存関係は通常どおり取得できます
+
+`?probe=1` はキーの値そのものを返さず、長さ・形式・受理可否だけを返します。
+
 ### 取り込み時の自動マッピング
 
 | API の値 | メモのフィールド |
@@ -98,7 +111,7 @@ Vercel では **Settings → Environment Variables → `CURSEFORGE_API_KEY`** �
 
 - `/` … 検索欄にフォーカス
 - `N` … 新規 MOD メモを追加
-- `S` … CurseForge / Modrinth 検索を開く
+- `S` … CurseForge / Modrinth 検索を開く（CurseForge 検索が 403 のときは ID 直接取得に切替）
 - `Esc` … モーダルを閉じる
 
 ## 技術構成
