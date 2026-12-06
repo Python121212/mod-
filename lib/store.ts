@@ -1,19 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SEED_DATA } from "./seed";
+import { SAMPLE_DATA, SAMPLE_MOD_IDS } from "./seed";
 import type { MemoData, ModEntry } from "./types";
 
 const STORAGE_KEY = "mc-mod-memo:v1";
+/** 旧バージョンが自動で入れたサンプルを除去したことを記録するキー */
+const MIGRATION_KEY = "mc-mod-memo:v1:no-seed";
 
-function cloneSeed(): MemoData {
-  return JSON.parse(JSON.stringify(SEED_DATA)) as MemoData;
+const EMPTY: MemoData = { version: 1, mods: [] };
+
+function cloneSample(): MemoData {
+  return JSON.parse(JSON.stringify(SAMPLE_DATA)) as MemoData;
 }
 
 function normalize(raw: unknown): MemoData {
-  if (!raw || typeof raw !== "object") return cloneSeed();
+  if (!raw || typeof raw !== "object") return { ...EMPTY };
   const data = raw as Partial<MemoData>;
-  if (!Array.isArray(data.mods)) return cloneSeed();
+  if (!Array.isArray(data.mods)) return { ...EMPTY };
   return {
     version: 1,
     mods: data.mods.filter(
@@ -22,10 +26,27 @@ function normalize(raw: unknown): MemoData {
   };
 }
 
+/**
+ * 旧バージョンは初回表示でサンプル10件を自動保存していた。
+ * サンプルだけが入っている端末は空に戻す（ユーザーが自分で追加した
+ * MOD が1件でもあれば、データは一切消さない）。
+ */
+function migrateAutoSeed(mods: ModEntry[]): ModEntry[] {
+  try {
+    if (window.localStorage.getItem(MIGRATION_KEY)) return mods;
+    window.localStorage.setItem(MIGRATION_KEY, "1");
+  } catch {
+    return mods;
+  }
+  if (mods.length === 0) return mods;
+  const sampleOnly = mods.every((m) => SAMPLE_MOD_IDS.includes(m.id));
+  return sampleOnly ? [] : mods;
+}
+
 export type UseMemoStore = ReturnType<typeof useMemoStore>;
 
 export function useMemoStore() {
-  const [data, setData] = useState<MemoData>(() => cloneSeed());
+  const [data, setData] = useState<MemoData>(() => ({ ...EMPTY }));
   const [loaded, setLoaded] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saved" | "error">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -35,9 +56,12 @@ export function useMemoStore() {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setData(normalize(JSON.parse(raw)));
+      if (raw) {
+        const parsed = normalize(JSON.parse(raw));
+        setData({ ...parsed, mods: migrateAutoSeed(parsed.mods) });
+      }
     } catch {
-      /* 壊れている場合はシードを使う */
+      /* 壊れている場合は空のまま（サンプルは自動で入れない） */
     }
     setLoaded(true);
   }, []);
@@ -101,8 +125,9 @@ export function useMemoStore() {
     }));
   }, []);
 
-  const resetAll = useCallback(() => {
-    setData(cloneSeed());
+  /** サンプルを明示的に読み込む（初期表示では使わない） */
+  const loadSample = useCallback(() => {
+    setData(cloneSample());
   }, []);
 
   const clearAll = useCallback(() => {
@@ -135,7 +160,7 @@ export function useMemoStore() {
     removeMod,
     toggleInstalled,
     toggleFavorite,
-    resetAll,
+    loadSample,
     clearAll,
     importJson,
     exportJson,

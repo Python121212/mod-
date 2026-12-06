@@ -6,7 +6,26 @@ function mod(partial: Omit<ModEntry, "createdAt" | "updatedAt">): ModEntry {
   return { createdAt: now, updatedAt: now, ...partial };
 }
 
-export const SEED_MODS: ModEntry[] = [
+/**
+ * サンプル MOD（本番の初期データではない）。
+ * 初回表示は空で、ユーザーが「サンプルを読み込む」を押したときだけ使う。
+ * 過去バージョンが自動でこのデータを保存してしまった端末を掃除するため、
+ * サンプル固有の ID 一覧もエクスポートする。
+ */
+export const SAMPLE_MOD_IDS: string[] = [
+  "m-sodium",
+  "m-iris",
+  "m-jei",
+  "m-create",
+  "m-terralith",
+  "m-fabric-api",
+  "m-lithium",
+  "m-jade",
+  "m-waystones",
+  "m-botania",
+];
+
+export const SAMPLE_MODS: ModEntry[] = [
   mod({
     id: "m-sodium",
     name: "Sodium",
@@ -211,7 +230,11 @@ export const SEED_MODS: ModEntry[] = [
   }),
 ];
 
-export const SEED_DATA: MemoData = {
+export const SAMPLE_DATA: MemoData = {
   version: 1,
-  mods: SEED_MODS,
+  mods: SAMPLE_MODS,
 };
+
+/** 互換用の別名（既存コードが参照していても壊さない） */
+export const SEED_MODS = SAMPLE_MODS;
+export const SEED_DATA = SAMPLE_DATA;

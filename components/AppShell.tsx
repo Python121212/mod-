@@ -237,9 +237,13 @@ export function AppShell() {
               setShowImport(true);
             }}
             onReset={async () => {
-              if (confirm("サンプルの MOD メモに戻します。現在の内容は失われます。よろしいですか？")) {
-                store.resetAll();
-                showToast("サンプルデータに戻しました");
+              if (
+                confirm(
+                  "メモをすべて削除します（この操作は元に戻せません）。よろしいですか？\n\n※ サンプルは空状態の画面から読み込めます。"
+                )
+              ) {
+                store.clearAll();
+                showToast("すべての MOD メモを削除しました");
               }
             }}
           />
@@ -248,8 +252,8 @@ export function AppShell() {
             <EmptyState
               onNew={openNew}
               onRestore={() => {
-                store.resetAll();
-                showToast("サンプルデータを復元しました");
+                store.loadSample();
+                showToast("サンプル MOD を読み込みました");
               }}
             />
           ) : filtered.length === 0 ? (
@@ -875,7 +879,7 @@ function FilterBar({
           <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onImport} title="JSONを読み込む">
             ↑ 読み込み
           </button>
-          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onReset} title="サンプルに戻す">
+          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onReset} title="すべてのメモを削除">
             ↺ リセット
           </button>
         </div>
@@ -1060,7 +1064,7 @@ function EmptyState({ onNew, onRestore }: { onNew: () => void; onRestore: () => 
           ＋ 最初の MOD を追加
         </button>
         <button className="mc-btn" onClick={onRestore}>
-          サンプルを読み込む
+          サンプルを見る（10件）
         </button>
       </div>
     </div>
