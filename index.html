@@ -541,8 +541,7 @@
       }
     }
 
-    const patterns = /(?:前提|依存|必要|requires?|depends?)\s*[:：]\s*([^
-]+)/gi;
+    const patterns = /(?:前提|依存|必要|requires?|depends?)\s*[:：]\s*([^\r\n]+)/gi;
     let match;
     while ((match = patterns.exec(noteLower)) !== null) {
       match[1].split(/[,、/／]/).forEach(part => {
