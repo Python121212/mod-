@@ -10,7 +10,7 @@ import {
 } from "@/lib/api/client";
 import type { ApiModDetail, ApiProvider, ApiSearchHit, ApiSearchResult } from "@/lib/api/types";
 import { formatDownloads } from "@/lib/api/types";
-import { MC_VERSION_GROUPS, versionMatches } from "@/lib/mcversions";
+import { MC_VERSION_GROUPS } from "@/lib/mcversions";
 import { useDebounced } from "@/lib/useDebounced";
 import { LOADERS, PACK_SIDES, type LoaderId, type ModEntry, type PackSide } from "@/lib/types";
 import { detailToEntry } from "@/lib/api/toEntry";
@@ -125,12 +125,36 @@ export function PackAddSearch({
     setResult(null);
     setQ("");
     setSuggestions([]);
+    setAdded([]);
+    setSide(defaultSide);
     const ctrl = new AbortController();
     fetchStatus(ctrl.signal)
       .then(setStatus)
       .catch(() => setStatus(null));
     return () => ctrl.abort();
-  }, [open, provider]);
+  }, [open, defaultSide]);
+
+  /* プロバイダ切替時は結果だけクリア（検索語は残す） */
+  useEffect(() => {
+    setResult(null);
+    setError(null);
+    setSuggestions([]);
+  }, [provider]);
+
+  /* Esc で閉じる（補完が開いていれば先に補完だけ閉じる） */
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showSuggest) {
+        setShowSuggest(false);
+        return;
+      }
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, showSuggest, onClose]);
 
   /* 入力補完 */
   useEffect(() => {
@@ -364,10 +388,6 @@ export function PackAddSearch({
                       if (e.key === "Enter" && activeSuggest >= 0) {
                         e.preventDefault();
                         void addSuggestion(suggestions[activeSuggest]);
-                        return;
-                      }
-                      if (e.key === "Escape") {
-                        setShowSuggest(false);
                         return;
                       }
                     }
