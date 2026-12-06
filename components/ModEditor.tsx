@@ -10,6 +10,7 @@ import {
   type ModEntry,
 } from "@/lib/types";
 import { hexToRgba, splitList, uid } from "@/lib/utils";
+import type { AskConfirm } from "@/lib/confirm";
 import { PixelIcon } from "./PixelIcon";
 
 type Props = {
@@ -18,6 +19,8 @@ type Props = {
   onClose: () => void;
   onSave: (mod: ModEntry) => void;
   onDelete?: (id: string) => void;
+  /** アプリ共通の確認ダイアログ（ブラウザ confirm は使わない） */
+  ask: AskConfirm;
 };
 
 const EMPTY = (): ModEntry => ({
@@ -43,7 +46,7 @@ const EMPTY = (): ModEntry => ({
 
 type TabId = "basic" | "relation" | "memo";
 
-export function ModEditor({ open, initial, onClose, onSave, onDelete }: Props) {
+export function ModEditor({ open, initial, onClose, onSave, onDelete, ask }: Props) {
   const [draft, setDraft] = useState<ModEntry>(EMPTY);
   const [tab, setTab] = useState<TabId>("basic");
   const [versionsText, setVersionsText] = useState("");
@@ -492,8 +495,14 @@ export function ModEditor({ open, initial, onClose, onSave, onDelete }: Props) {
           {initial && onDelete && (
             <button
               className="mc-btn mc-btn-danger mc-btn-sm"
-              onClick={() => {
-                if (confirm(`「${initial.name}」のメモを削除しますか？`)) {
+              onClick={async () => {
+                const ok = await ask({
+                  title: "メモを削除",
+                  body: `「${initial.name}」のメモを削除しますか？`,
+                  okLabel: "削除",
+                  danger: true,
+                });
+                if (ok) {
                   onDelete(initial.id);
                   onClose();
                 }

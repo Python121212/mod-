@@ -19,6 +19,7 @@ import { ModCard } from "./ModCard";
 import { ModDetail } from "./ModDetail";
 import { DownloadMod } from "./DownloadMod";
 import { ModEditor } from "./ModEditor";
+import { ConfirmDialog, type ConfirmState } from "./ConfirmDialog";
 import { CategoryChip, LoaderChip } from "./Chips";
 import { ModSearch } from "./curseforge/ModSearch";
 import { PackList } from "./PackList";
@@ -72,6 +73,19 @@ export function AppShell() {
   /** MOD詳細から「パックに追加」を出すとき用 */
   const [packPickerFor, setPackPickerFor] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  /** 自前の確認ダイアログ（ブラウザ confirm は使わない） */
+  const [confirmState, setConfirmState] = useState<ConfirmState>(null);
+  const confirmResolve = useRef<((ok: boolean) => void) | null>(null);
+  const ask = (opts: NonNullable<ConfirmState>) =>
+    new Promise<boolean>((resolve) => {
+      confirmResolve.current = resolve;
+      setConfirmState(opts);
+    });
+  const resolveConfirm = (ok: boolean) => {
+    confirmResolve.current?.(ok);
+    confirmResolve.current = null;
+    setConfirmState(null);
+  };
 
   /* 詳細は常に最新データを参照 */
   const detailLive = useMemo(
@@ -311,11 +325,14 @@ export function AppShell() {
               setShowImport(true);
             }}
             onReset={async () => {
-              if (
-                confirm(
-                  "メモをすべて削除します（この操作は元に戻せません）。よろしいですか？\n\n※ サンプルは空状態の画面から読み込めます。"
-                )
-              ) {
+              const ok = await ask({
+                title: "すべてのメモを削除",
+                body:
+                  "メモをすべて削除します（この操作は元に戻せません）。よろしいですか？\n\n※ サンプルは空状態の画面から読み込めます。",
+                okLabel: "すべて削除",
+                danger: true,
+              });
+              if (ok) {
                 store.clearAll();
                 showToast("すべての MOD メモを削除しました");
               }
@@ -409,8 +426,14 @@ export function AppShell() {
                 mods={data.mods}
                 onOpen={(pack) => setOpenPackId(pack.id)}
                 onNew={createPack}
-                onDelete={(pack) => {
-                  if (confirm(`パック「${pack.name}」を削除しますか？（MODメモ自体は消えません）`)) {
+                onDelete={async (pack) => {
+                  const ok = await ask({
+                    title: "パックを削除",
+                    body: `パック「${pack.name}」を削除しますか？（MODメモ自体は消えません）`,
+                    okLabel: "削除",
+                    danger: true,
+                  });
+                  if (ok) {
                     store.removePack(pack.id);
                     if (openPackId === pack.id) setOpenPackId(null);
                     showToast("パックを削除しました");
@@ -476,7 +499,10 @@ export function AppShell() {
           setDetail(null);
           showToast("MODメモを削除しました");
         }}
+        ask={ask}
       />
+
+      <ConfirmDialog state={confirmState} onResolve={resolveConfirm} />
 
       {showImport && (
         <div
