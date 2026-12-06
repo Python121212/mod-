@@ -190,6 +190,18 @@ export const DICT: Dict = {
     en: "Select a mod to see details",
   },
   "search.saved": { ja: "✓ 保存済", en: "✓ Saved" },
+  "search.hintPick": {
+    ja: "一覧から MOD をクリックすると、説明・対応Ver・依存関係がここに出ます",
+    en: "Click a MOD in the list to see its description, versions and dependencies here",
+  },
+  "search.hintImport": {
+    ja: "「メモに追加」で、そのまま自分のメモとして保存できます",
+    en: "Press “Add to my notes” to save it straight into your memos",
+  },
+  "search.hintDep": {
+    ja: "必須の依存MODは自動で一緒に追加されます",
+    en: "Required dependencies are added along with it automatically",
+  },
   "search.remaining": { ja: "残り", en: "remaining" },
   "search.suggestHint": { ja: "↑↓ で選択 / Enter で決定", en: "↑↓ to select / Enter to confirm" },
   "search.cfKeyMissing": {

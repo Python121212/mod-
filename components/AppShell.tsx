@@ -1030,7 +1030,7 @@ function FilterBar({
   onReset: () => void;
 }) {
   return (
-    <div className="mc-panel" style={{ padding: 12, marginBottom: 14, display: "grid", gap: 10 }}>
+    <div className="mc-panel filter-panel" style={{ padding: 12, marginBottom: 14, display: "grid", gap: 10 }}>
       {/* 検索 + ツールバー */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ position: "relative", flex: "1 1 240px", minWidth: 200 }}>
@@ -1110,7 +1110,7 @@ function FilterBar({
       </div>
 
       {/* カテゴリ */}
-      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="category-strip" style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
         <button
           className={`mc-btn mc-btn-sm ${filters.category === "all" ? "mc-btn-primary" : ""}`}
           onClick={() => setFilters((f) => ({ ...f, category: "all" }))}
@@ -1156,7 +1156,7 @@ function FilterBar({
           paddingTop: 10,
         }}
       >
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="loader-row" style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ fontSize: 11, color: "var(--mc-dim)", marginRight: 2 }}>
             {tr(locale, "filter.loader")}
           </span>
@@ -1247,7 +1247,7 @@ function FilterBar({
 
         <div style={{ flex: 1 }} />
 
-        <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+        <div className="filter-actions" style={{ display: "flex", gap: 5, alignItems: "center" }}>
           <button
             className="mc-btn mc-btn-ghost mc-btn-sm"
             onClick={onExport}

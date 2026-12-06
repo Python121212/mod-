@@ -523,6 +523,43 @@ body {
   .app-header-actions .autosave-label { display: none; }
   .filter-tools { justify-content: stretch; }
   .mc-searchbar { flex: 1 1 100%; }
+
+  /* === 検索/絞り込みをスマホで詰める ===
+     以前はカテゴリ＋ローダー＋バージョン＋チェック＋書き出しで
+     400px 以上を占め、カードが 1 枚も見えなかった。 */
+  .filter-panel { padding: 8px 9px !important; }
+  /* カテゴリは横 1 行スクロールに */
+  .category-strip {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    gap: 5px !important;
+    padding-bottom: 3px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .category-strip::-webkit-scrollbar { display: none; }
+  .category-strip > * { flex: 0 0 auto; }
+  /* ローダーは横 1 行スクロール（ラベルは隠す） */
+  .loader-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    gap: 4px !important;
+    padding-bottom: 3px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .loader-row::-webkit-scrollbar { display: none; }
+  .loader-row > span { display: none !important; }
+  .loader-row .mc-btn { flex: 0 0 auto; padding: 4px 9px !important; font-size: 11.5px !important; }
+  /* 書き出し/読み込み/リセットは 3 等分 1 行に */
+  .filter-actions {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px !important;
+  }
+  .filter-actions .mc-btn { justify-content: center; padding: 5px 4px !important; font-size: 11.5px !important; }
 }
 
 @media (max-width: 900px) {
@@ -595,11 +632,15 @@ body {
     box-shadow: none !important;
   }
   .search-modal-header { padding: 10px 12px !important; gap: 8px !important; flex-wrap: nowrap !important; }
-  .search-modal-header h2 { font-size: 15px !important; }
+  .search-modal-header h2 { font-size: 14.5px !important; line-height: 1.3 !important; }
   /* ヘッダーは 1 行に収める: タイトル → プロバイダ → ✕ */
   .search-modal-header > div:first-of-type { min-width: 0 !important; flex: 1 1 auto !important; }
+  /* 省略されると何の画面か分からないので、2 行まで折り返して見せる */
   .search-modal-header > div:first-of-type h2 {
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word;
   }
   .search-modal-header .mc-btn-sm { padding: 4px 7px !important; font-size: 11px !important; }
   .search-modal-sub { display: none !important; }
@@ -610,19 +651,16 @@ body {
   .search-form input { font-size: 16px !important; } /* iOS の自動ズーム防止 */
   .search-form .search-submit { min-width: 64px !important; padding: 0 10px !important; }
 
-  /* フィルタは横スクロール 1 行に */
+  /* フィルタは 3 つを折り返して全部見せる（横スクロールで隠さない） */
   .search-filters {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
     gap: 6px !important;
-    padding-bottom: 2px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
   }
   .search-filters::-webkit-scrollbar { display: none; }
-  .search-filters > * { flex: 0 0 auto; }
-  .search-filters select { min-width: 0 !important; }
+  .search-filters > * { flex: 1 1 auto !important; min-width: 0 !important; }
+  .search-filters select { width: 100% !important; min-width: 0 !important; }
+  .search-filters > select:last-of-type { grid-column: 1 / -1; }
   .search-hitcount { display: none !important; }
 
   /* 2 カラム → 1 カラム（結果が上、詳細は選択時に全画面） */

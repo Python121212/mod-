@@ -379,15 +379,15 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                   aria-hidden
                   style={{
                     position: "absolute",
-                    left: 10,
+                    left: 9,
                     top: "50%",
                     transform: "translateY(-50%)",
-                    fontSize: 13,
-                    color: "var(--mc-dim)",
+                    display: "inline-flex",
+                    opacity: 0.85,
                     pointerEvents: "none",
                   }}
                 >
-                  🔍
+                  <PixelIcon art="magnifier" size={16} />
                 </span>
                 <input
                   ref={inputRef}
@@ -427,7 +427,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                   aria-label={t("search.whatIsModName")}
                   aria-autocomplete="list"
                   aria-expanded={showSuggest && suggestions.length > 0}
-                  style={{ paddingLeft: 30, fontSize: 14 }}
+                  style={{ paddingLeft: 32, fontSize: 15 }}
                   autoFocus
                 />
                 {q && (
@@ -448,7 +448,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                       border: "none",
                       color: "var(--mc-dim)",
                       cursor: "pointer",
-                      fontSize: 14,
+                      fontSize: 15,
                       padding: 4,
                       lineHeight: 1,
                     }}
@@ -771,48 +771,69 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                     gap: 9,
                     padding: 8,
                     borderRadius: 4,
-                    background: active ? "rgba(110,232,110,.1)" : "rgba(255,255,255,.022)",
-                    border: `1px solid ${active ? "rgba(110,232,110,.55)" : "var(--mc-line-soft)"}`,
-                    borderLeft: `3px solid ${active ? "var(--mc-accent)" : "transparent"}`,
+                    background: active ? "rgba(110,232,110,.13)" : "rgba(255,255,255,.03)",
+                    border: `1px solid ${active ? "rgba(110,232,110,.7)" : "var(--mc-line-soft)"}`,
+                    borderLeft: `4px solid ${active ? "var(--mc-accent)" : "transparent"}`,
+                    boxShadow: active ? "inset 0 0 0 1px rgba(110,232,110,.2)" : undefined,
                     cursor: "pointer",
                     color: "inherit",
                     font: "inherit",
                     transition: "background .12s ease, border-color .12s ease",
                   }}
                 >
-                  <ModIcon url={hit.iconUrl} alt={hit.title} />
+                  <ModIcon url={hit.iconUrl} alt={hit.title} size={44} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
-                      <strong style={{ fontSize: 13.5 }}>{hit.title}</strong>
+                      <strong style={{ fontSize: 15.5, lineHeight: 1.3 }}>{hit.title}</strong>
                       {saved && (
-                        <span className="mc-chip" style={{ fontSize: 9.5, color: "#6ee86e", background: "rgba(110,232,110,.12)" }}>
+                        <span
+                          className="mc-chip"
+                          style={{ fontSize: 10.5, color: "#8dff8d", background: "rgba(110,232,110,.16)" }}
+                        >
                           {t("search.saved")}
                         </span>
                       )}
                       {hit.followers > 0 && (
-                        <span style={{ fontSize: 10, color: "var(--mc-dim)" }}>
+                        <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
                           ★ {formatDownloads(hit.followers)}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11.5, color: "var(--mc-muted)", marginTop: 1 }} className="line-clamp-2">
+                    <div
+                      style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--mc-muted)", marginTop: 3 }}
+                      className="line-clamp-2"
+                    >
                       {hit.description}
                     </div>
-                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 4, alignItems: "center" }}>
-                      <span style={{ fontSize: 10.5, color: "var(--mc-accent-deep)", fontWeight: 700 }}>
+                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 6, alignItems: "center" }}>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          color: "#8df08d",
+                          fontWeight: 700,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
                         ↓ {formatDownloads(hit.downloads)}
                       </span>
                       {hit.loaders.slice(0, 3).map((l) => (
                         <span
                           key={l}
                           className="mc-chip"
-                          style={{ fontSize: 9.5, color: "#9aa3b2", background: "rgba(255,255,255,.05)" }}
+                          style={{ fontSize: 10.5, color: "#c2c9d4", background: "rgba(255,255,255,.07)" }}
                         >
                           {l}
                         </span>
                       ))}
                       {hit.gameVersions.length > 0 && (
-                        <span style={{ fontSize: 10, color: "var(--mc-dim)", fontFamily: "var(--font-pixel)" }}>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            color: "var(--mc-dim)",
+                            fontFamily: "var(--font-pixel)",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
                           {hit.gameVersions[0]}
                           {hit.gameVersions.length > 1 && ` +${hit.gameVersions.length - 1}`}
                         </span>
@@ -857,10 +878,40 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
               </span>
             </div>
             {!selected && (
-              <div style={{ display: "grid", placeItems: "center", height: "100%", color: "var(--mc-dim)", textAlign: "center" }}>
-                <div>
-                  <PixelIcon art="book" size={44} />
-                  <p style={{ marginTop: 10, fontSize: 12.5 }}>{t("search.pickForDetail")}</p>
+              <div style={{ display: "grid", placeItems: "center", height: "100%", color: "var(--mc-dim)", textAlign: "center", padding: 20 }}>
+                <div style={{ maxWidth: 340, display: "grid", justifyItems: "center", gap: 10 }}>
+                  <PixelIcon art="book" size={52} />
+                  <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: "var(--mc-muted)" }}>
+                    {t("search.pickForDetail")}
+                  </p>
+                  <div
+                    style={{
+                      display: "grid",
+                      gap: 7,
+                      textAlign: "left",
+                      width: "100%",
+                      marginTop: 4,
+                      padding: "12px 14px",
+                      background: "rgba(0,0,0,.22)",
+                      border: "1px solid var(--mc-line-soft)",
+                    }}
+                  >
+                    {[
+                      t("search.hintPick"),
+                      t("search.hintImport"),
+                      t("search.hintDep"),
+                    ].map((line, i) => (
+                      <div
+                        key={i}
+                        style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12, lineHeight: 1.6 }}
+                      >
+                        <span style={{ color: "var(--mc-accent)", fontWeight: 700, flex: "0 0 auto" }}>
+                          {i + 1}.
+                        </span>
+                        <span>{line}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -1137,7 +1188,7 @@ ${dd?.description ?? ""}`.trim(),
             </h3>
             <ProviderBadge provider={detail.provider} />
           </div>
-          <div style={{ fontSize: 11.5, color: "var(--mc-dim)", marginTop: 2 }}>
+          <div style={{ fontSize: 12.5, color: "var(--mc-dim)", marginTop: 3 }}>
             {detail.slug} · ↓ {detail.downloads.toLocaleString()}
             {detail.followers > 0 && ` · ★ ${detail.followers.toLocaleString()}`}
             {detail.license && ` · ${detail.license}`}
@@ -1145,11 +1196,13 @@ ${dd?.description ?? ""}`.trim(),
         </div>
       </div>
 
-      <p style={{ margin: 0, fontSize: 13, color: "var(--mc-muted)", lineHeight: 1.7 }}>{detail.description}</p>
+      <p style={{ margin: 0, fontSize: 13.5, color: "var(--mc-muted)", lineHeight: 1.75 }}>
+        {detail.description}
+      </p>
 
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
         {detail.categories.slice(0, 8).map((c) => (
-          <span key={c} className="mc-chip" style={{ fontSize: 10.5, color: "#9aa3b2", background: "rgba(255,255,255,.04)" }}>
+          <span key={c} className="mc-chip" style={{ fontSize: 11.5, color: "#b3bbc8", background: "rgba(255,255,255,.06)" }}>
             {c}
           </span>
         ))}
@@ -1161,7 +1214,7 @@ ${dd?.description ?? ""}`.trim(),
           <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
             {detail.allLoaders.length ? (
               detail.allLoaders.map((l) => (
-                <span key={l} className="mc-chip" style={{ fontSize: 10.5, color: "#4aa5e8", background: "rgba(74,165,232,.1)" }}>
+                <span key={l} className="mc-chip" style={{ fontSize: 11.5, color: "#7cc4f5", background: "rgba(74,165,232,.14)" }}>
                   {l}
                 </span>
               ))
@@ -1177,7 +1230,7 @@ ${dd?.description ?? ""}`.trim(),
               <span
                 key={v}
                 className="mc-chip"
-                style={{ fontSize: 10.5, fontFamily: "var(--font-pixel)", color: "#c7cedb", background: "rgba(255,255,255,.05)" }}
+                style={{ fontSize: 11.5, fontFamily: "var(--font-pixel)", color: "#dbe1ea", background: "rgba(255,255,255,.07)" }}
               >
                 {v}
               </span>
@@ -1200,8 +1253,8 @@ ${dd?.description ?? ""}`.trim(),
 
       {/* 最新ファイル */}
       {latest && (
-        <div className="mc-inset" style={{ padding: "8px 10px", fontSize: 11.5, display: "grid", gap: 3 }}>
-          <span style={{ color: "var(--mc-dim)", fontSize: 10.5, letterSpacing: ".06em" }}>最新ファイル</span>
+        <div className="mc-inset" style={{ padding: "9px 11px", fontSize: 12, display: "grid", gap: 4 }}>
+          <span style={{ color: "var(--mc-dim)", fontSize: 11, letterSpacing: ".06em" }}>最新ファイル</span>
           <span style={{ fontFamily: "var(--font-pixel)", color: "#c7cedb", wordBreak: "break-all" }}>
             {latest.fileName ?? latest.versionNumber}
           </span>
