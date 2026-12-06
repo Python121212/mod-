@@ -17,6 +17,9 @@ import { ModCard } from "./ModCard";
 import { ModDetail } from "./ModDetail";
 import { ModEditor } from "./ModEditor";
 import { CategoryChip, LoaderChip } from "./Chips";
+import { ModSearch } from "./curseforge/ModSearch";
+import { PROVIDER_META } from "./curseforge/ProviderBadge";
+import { fetchStatus, type ProviderStatus } from "@/lib/api/client";
 
 type SortId = "updated" | "name" | "category";
 type ViewId = "grid" | "list";
@@ -50,6 +53,8 @@ export function AppShell() {
   const [editing, setEditing] = useState<ModEntry | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showApi, setShowApi] = useState(false);
+  const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [importText, setImportText] = useState("");
   const [toast, setToast] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -76,10 +81,21 @@ export function AppShell() {
         e.preventDefault();
         setEditing(null);
         setEditorOpen(true);
+      } else if (e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        setShowApi(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetchStatus(ctrl.signal)
+      .then(setProviderStatus)
+      .catch(() => setProviderStatus(null));
+    return () => ctrl.abort();
   }, []);
 
   const showToast = (msg: string) => setToast(msg);
@@ -170,7 +186,12 @@ export function AppShell() {
 
   return (
     <div style={{ maxWidth: 1240, margin: "0 auto", padding: "0 16px 64px" }}>
-      <Header saveState={saveState} onNew={openNew} />
+      <Header
+        saveState={saveState}
+        onNew={openNew}
+        onApiSearch={() => setShowApi(true)}
+        providerStatus={providerStatus}
+      />
 
           <StatsBar stats={stats} />
 
@@ -189,6 +210,9 @@ export function AppShell() {
             </span>
             <span>
               <span className="kbd">N</span> 新規メモ
+            </span>
+            <span>
+              <span className="kbd">S</span> CurseForge / Modrinth 検索
             </span>
             <span className="hide-mobile">
               <span className="kbd">Esc</span> 閉じる
@@ -386,6 +410,16 @@ export function AppShell() {
         </div>
       )}
 
+      <ModSearch
+        open={showApi}
+        onClose={() => setShowApi(false)}
+        existingIds={data.mods.map((m) => m.modId)}
+        onImport={(entry) => {
+          store.upsertMod(entry);
+          showToast(`「${entry.name}」をメモに追加しました`);
+        }}
+      />
+
       {toast && (
         <div
           role="status"
@@ -418,9 +452,13 @@ export function AppShell() {
 function Header({
   saveState,
   onNew,
+  onApiSearch,
+  providerStatus,
 }: {
   saveState: "idle" | "saved" | "error";
   onNew: () => void;
+  onApiSearch: () => void;
+  providerStatus: ProviderStatus | null;
 }) {
   return (
     <header className="app-header">
@@ -447,6 +485,40 @@ function Header({
         <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--mc-muted)" }}>
           マイクラ MOD の導入メモ・相性/競合・バージョン対応をひとまとめに
         </p>
+        <div style={{ display: "flex", gap: 5, marginTop: 4, flexWrap: "wrap", alignItems: "center" }}>
+          {(["modrinth", "curseforge"] as const).map((p) => {
+            const meta = PROVIDER_META[p];
+            const configured = providerStatus ? providerStatus[p].configured : p === "modrinth";
+            return (
+              <span
+                key={p}
+                className="mc-chip"
+                style={{
+                  fontSize: 10,
+                  color: configured ? meta.color : "var(--mc-dim)",
+                  background: configured ? `${meta.color}14` : "rgba(255,255,255,.03)",
+                  borderColor: configured ? `${meta.color}44` : "var(--mc-line-soft)",
+                }}
+                title={
+                  configured
+                    ? `${meta.label} API 利用可能`
+                    : `${meta.label} APIキー未設定`
+                }
+              >
+                <span
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: 1,
+                    background: configured ? meta.color : "var(--mc-dim)",
+                  }}
+                />
+                {meta.label}
+                {configured ? " API" : " 未設定"}
+              </span>
+            );
+          })}
+        </div>
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -482,8 +554,16 @@ function Header({
           />
           {saveState === "error" ? "保存失敗" : saveState === "saved" ? "保存しました" : "自動保存"}
         </span>
+        <button
+          className="mc-btn"
+          onClick={onApiSearch}
+          title="CurseForge / Modrinth から検索してメモに追加 (S)"
+          style={{ borderColor: "#2f5c3f" }}
+        >
+          🔎 MODを検索
+        </button>
         <button className="mc-btn mc-btn-primary" onClick={onNew}>
-          ＋ MODメモを追加
+          ＋ 手動で追加
         </button>
       </div>
     </header>

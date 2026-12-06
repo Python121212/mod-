@@ -6,6 +6,17 @@ import { hexToRgba } from "@/lib/utils";
 import { TimeAgo } from "./TimeAgo";
 import { PixelIcon } from "./PixelIcon";
 import { CategoryChip, LoaderChip } from "./Chips";
+import { ProviderBadge } from "./curseforge/ProviderBadge";
+
+/** links から取得元プロバイダを推定 */
+export function detectProvider(links: { label: string; url: string }[]): "modrinth" | "curseforge" | null {
+  for (const l of links) {
+    const u = l.url.toLowerCase();
+    if (u.includes("modrinth.com")) return "modrinth";
+    if (u.includes("curseforge.com")) return "curseforge";
+  }
+  return null;
+}
 
 type Props = {
   mod: ModEntry;
@@ -92,6 +103,10 @@ export function ModCard({ mod, onOpen, onToggleInstalled, onToggleFavorite, quer
                 ✓ 導入済み
               </span>
             )}
+            {(() => {
+              const p = detectProvider(mod.links);
+              return p ? <ProviderBadge provider={p} size="sm" /> : null;
+            })()}
           </div>
           <p
             style={{

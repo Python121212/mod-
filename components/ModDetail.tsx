@@ -6,6 +6,8 @@ import { categoryMeta, loaderMeta, type ModEntry } from "@/lib/types";
 import { formatDate, hexToRgba } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
 import { CategoryChip, LoaderChip, VersionChip } from "./Chips";
+import { ProviderBadge } from "./curseforge/ProviderBadge";
+import { detectProvider } from "./ModCard";
 
 type Props = {
   mod: ModEntry | null;
@@ -166,6 +168,10 @@ export function ModDetail({ mod, onClose, onEdit, onToggleInstalled, onToggleFav
                     ✓ 導入済み
                   </span>
                 )}
+                {(() => {
+                  const p = detectProvider(mod.links);
+                  return p ? <ProviderBadge provider={p} /> : null;
+                })()}
               </div>
               <p style={{ margin: "4px 0 8px", fontSize: 13, color: "var(--mc-muted)" }}>
                 {mod.summary || "（説明なし）"}

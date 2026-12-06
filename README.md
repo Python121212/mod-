@@ -4,6 +4,66 @@ Minecraft の MOD を入れるときに必ず迷う「**どれが前提？ ど�
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue) ![Deploy](https://img.shields.io/badge/Vercel-deployed-brightgreen)
 
+## CurseForge / Modrinth API 連携
+
+**MOD名で検索して、説明・対応バージョン・ローダー・依存関係を自動でメモに取り込めます。**
+（ヘッダーの「🔎 MODを検索」または <kbd>S</kbd> キー）
+
+| プロバイダ | 認証 | 取得できる情報 |
+| --- | --- | --- |
+| **Modrinth** | 不要 | 説明本文、対応Ver、ローダー、必須/任意/非互換の依存、ライセンス、DL数、アイコン |
+| **CurseForge** | **APIキー必須** | 説明、対応Ver、ローダー、依存（必須/任意/非互換）、スクリーンショット、作者 |
+
+### 仕組み（重要）
+
+ブラウザから直接 CurseForge を叩くと **CORS と APIキー漏洩**の問題が出るため、
+このサイトは **Next.js の Route Handler をプロキシ**として経由します。
+
+```
+ブラウザ → /api/mc/search, /api/mc/mod, /api/mc/status
+              ↓（サーバー側でのみ APIキーを使用）
+        CurseForge API v1 / Modrinth API v2
+```
+
+- APIキーは `CURSEFORGE_API_KEY` として **Vercel の環境変数にのみ保存**（クライアントへは送信されません）
+- 上流レスポンスは `revalidate` 付きの Data Cache に乗せ、レート制限（無料枠 約1,000 req/h）を節約
+- 429 / 5xx / タイムアウトはリトライと日本語エラーメッセージで処理
+- 説明文（HTML / Markdown）は **タグを除去したプレーンテキスト**に変換して保存（XSS 対策）
+
+### 環境変数
+
+| 変数 | 必須 | 説明 |
+| --- | --- | --- |
+| `CURSEFORGE_API_KEY` | CurseForge 利用時のみ | https://console.curseforge.com/ で取得 |
+| `MODRINTH_API_BASE` | 任意 | 既定 `https://api.modrinth.com/v2` |
+| `CURSEFORGE_API_BASE` | 任意 | 既定 `https://api.curseforge.com/v1` |
+| `MODRINTH_USER_AGENT` | 任意 | Modrinth 推奨の連絡先入り UA |
+
+```bash
+# ローカル開発
+cp .env.example .env.local
+# CURSEFORGE_API_KEY=xxxxxxxx を記入してから
+npm run dev
+```
+
+Vercel では **Settings → Environment Variables → `CURSEFORGE_API_KEY`** を追加し、**Redeploy** してください。
+未設定の場合、CurseForge は「キー未設定」と表示され、Modrinth のみ利用できます。
+
+### 取り込み時の自動マッピング
+
+| API の値 | メモのフィールド |
+| --- | --- |
+| project title / name | MOD名 |
+| slug | MOD ID |
+| loaders / file のローダー名 | 対応ローダー（Forge/Fabric/NeoForge/Quilt） |
+| game_versions / gameVersions | 対応バージョン（新しい順に最大8件） |
+| categories | カテゴリを推定（optimization→最適化, technology→工業 …／手動で変更可） |
+| dependencies(type=required) | 必須依存 |
+| dependencies(type=optional) | 併用おすすめ |
+| dependencies(type=incompatible) | 競合・注意 |
+| body / description | 詳細メモ（先頭3,000文字）＋ DL数・更新日・ライセンス |
+| リンク | Modrinth/CurseForge・Source・Issues・Wiki |
+
 ## 主な機能
 
 | 機能 | 説明 |
@@ -15,6 +75,7 @@ Minecraft の MOD を入れるときに必ず迷う「**どれが前提？ ど�
 | フィルタ | カテゴリ / ローダー / バージョン / 導入済み / お気に入り |
 | 表示切替 | カード表示・リスト（テーブル）表示 |
 | 導入管理 | 「導入済み」「お気に入り」ワンクリック切り替え |
+| **API検索・取込** | CurseForge / Modrinth から検索してメモへ自動入力（説明・Ver・依存） |
 | バックアップ | JSON 書き出し・読み込み（貼り付けも可） |
 | 自動保存 | 編集内容は localStorage に自動保存（サーバー送信なし） |
 
@@ -22,6 +83,7 @@ Minecraft の MOD を入れるときに必ず迷う「**どれが前提？ ど�
 
 - `/` … 検索欄にフォーカス
 - `N` … 新規 MOD メモを追加
+- `S` … CurseForge / Modrinth 検索を開く
 - `Esc` … モーダルを閉じる
 
 ## 技術構成
