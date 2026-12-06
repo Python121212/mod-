@@ -24,9 +24,12 @@ import { CategoryChip, LoaderChip } from "./Chips";
 import { ModSearch } from "./curseforge/ModSearch";
 import { ShareDialog, SharedBanner } from "./ShareDialog";
 import { PackList } from "./PackList";
+import { RandomMods } from "./RandomMods";
 import { PackView, newPack } from "./PackView";
 import { PROVIDER_META } from "./curseforge/ProviderBadge";
-import { fetchStatus, type ProviderStatus } from "@/lib/api/client";
+import { fetchModDetail, fetchStatus, type ProviderStatus } from "@/lib/api/client";
+import { detailToEntry } from "@/lib/api/toEntry";
+import { hitToEntry } from "@/lib/random";
 import { isSoundEnabled, setSoundEnabled, subscribeSound } from "@/lib/sfx";
 import { readShareFromLocation, remapIds } from "@/lib/share";
 import { useClickSound } from "./useClickSound";
@@ -91,6 +94,8 @@ export function AppShell() {
   const [apiSeedQuery, setApiSeedQuery] = useState("");
   /** 表示中のタブ */
   const [tab, setTab] = useState<"mods" | "packs">("mods");
+  /** ランダム探索ダイアログ */
+  const [randomOpen, setRandomOpen] = useState(false);
   /** 開いているパック */
   const [openPackId, setOpenPackId] = useState<string | null>(null);
   /** MOD詳細から「パックに追加」を出すとき用 */
@@ -195,6 +200,24 @@ export function AppShell() {
     showToast(
       tr(locale, "share.imported", { m: merged.mods.length, p: merged.packs.length })
     );
+  };
+
+  /** ランダム探索で選んだMODをメモへ（詳細が取れなければ検索結果の情報だけで保存） */
+  const saveRandomHit = async (hit: import("@/lib/api/types").ApiSearchHit) => {
+    const already = data.mods.find((m) => m.modId.toLowerCase() === hit.slug.toLowerCase());
+    if (already) {
+      showToast(`「${already.name}」はすでにメモにあります`);
+      return;
+    }
+    try {
+      const detail = await fetchModDetail(hit.provider, hit.id);
+      store.upsertMod(detailToEntry(detail));
+      showToast(`「${detail.title}」をメモに追加しました`);
+    } catch {
+      /* 詳細が取れなくても、カードに出す情報だけで保存はできる */
+      store.upsertMod(hitToEntry(hit));
+      showToast(`「${hit.title}」をメモに追加しました（簡易情報）`);
+    }
   };
 
   /* 全てのバージョン候補 */
@@ -410,6 +433,7 @@ export function AppShell() {
           </div>
 
           <FilterBar
+            onRandom={() => setRandomOpen(true)}
             filters={filters}
             setFilters={setFilters}
             allVersions={allVersions}
@@ -446,6 +470,7 @@ export function AppShell() {
             <EmptyState
               locale={locale}
               onNew={openNew}
+              onRandom={() => setRandomOpen(true)}
               onRestore={() => {
                 store.loadSample();
                 showToast("サンプル MOD を読み込みました");
@@ -740,6 +765,13 @@ export function AppShell() {
         }}
       />
 
+      <RandomMods
+        open={randomOpen}
+        onClose={() => setRandomOpen(false)}
+        onSave={saveRandomHit}
+        existing={data.mods}
+      />
+
       <ShareDialog
         open={showShare}
         data={data}
@@ -997,6 +1029,7 @@ function StatCard({
 }
 
 function FilterBar({
+  onRandom,
   filters,
   setFilters,
   allVersions,
@@ -1015,6 +1048,8 @@ function FilterBar({
 }: {
   searchRef: React.RefObject<HTMLInputElement | null>;
   locale: Locale;
+  /** ランダム探索を開く */
+  onRandom: () => void;
   filters: Filters;
   setFilters: React.Dispatch<React.SetStateAction<Filters>>;
   allVersions: string[];
@@ -1247,6 +1282,19 @@ function FilterBar({
 
         <div style={{ flex: 1 }} />
 
+        <button
+          className="mc-btn mc-btn-sm"
+          onClick={onRandom}
+          title={
+            locale === "ja"
+              ? "魔法・モブなど種類を選んでランダムにMODを探す"
+              : "Discover random mods by type (magic, mobs, …)"
+          }
+          style={{ color: "var(--mc-gold)", borderColor: "rgba(242,201,76,.45)" }}
+        >
+          <PixelIcon art="dice" size={13} /> {tr(locale, "filter.random")}
+        </button>
+
         <div className="filter-actions" style={{ display: "flex", gap: 5, alignItems: "center" }}>
           <button
             className="mc-btn mc-btn-ghost mc-btn-sm"
@@ -1471,10 +1519,13 @@ function ModTable({
 function EmptyState({
   onNew,
   onRestore,
+  onRandom,
   locale,
 }: {
   onNew: () => void;
   onRestore: () => void;
+  /** ランダム探索（まだ何も無い人が最初の 1 個を見つける用） */
+  onRandom: () => void;
   locale: Locale;
 }) {
   return (
@@ -1494,6 +1545,9 @@ function EmptyState({
       <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", justifyContent: "center" }}>
         <button className="mc-btn mc-btn-primary" onClick={onNew}>
           ＋ {locale === "ja" ? "最初の MOD を追加" : "Add your first mod"}
+        </button>
+        <button className="mc-btn mc-btn-primary" onClick={onRandom} style={{ background: "var(--mc-gold)", borderColor: "var(--mc-gold)", color: "#0b0d12" }}>
+          <PixelIcon art="dice" size={13} /> {locale === "ja" ? "ランダムにMODを探す" : "Discover random mods"}
         </button>
         <button className="mc-btn" onClick={onRestore}>
           {tr(locale, "empty.viewSample")}

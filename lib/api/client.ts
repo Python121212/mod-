@@ -3,6 +3,7 @@
 import type {
   ApiModDetail,
   ApiProvider,
+  ApiSearchHit,
   ApiSearchResult,
 } from "./types";
 
@@ -79,4 +80,39 @@ export async function fetchModDetail(
 ): Promise<ApiModDetail> {
   const qs = new URLSearchParams({ provider, id });
   return getJson<ApiModDetail>(`/api/mc/mod?${qs.toString()}`, signal);
+}
+
+/* ------------------------------------------------------------------ */
+/* ランダム探索                                                        */
+/* ------------------------------------------------------------------ */
+
+export type RandomResult = {
+  hits: ApiSearchHit[];
+  category: string;
+  provider: ApiProvider;
+  terms: string[];
+  poolSize: number;
+  exhausted: boolean;
+};
+
+export async function fetchRandomMods(params: {
+  category: string;
+  provider: ApiProvider;
+  loader?: string;
+  version?: string;
+  count?: number;
+  exclude?: string[];
+  signal?: AbortSignal;
+}): Promise<RandomResult> {
+  const qs = new URLSearchParams({
+    provider: params.provider,
+    category: params.category || "any",
+    count: String(params.count ?? 12),
+  });
+  if (params.loader && params.loader !== "any") qs.set("loader", params.loader);
+  if (params.version && params.version !== "any") qs.set("version", params.version);
+  if (params.exclude && params.exclude.length > 0) {
+    qs.set("exclude", params.exclude.slice(-40).join(","));
+  }
+  return getJson<RandomResult>(`/api/mc/random?${qs.toString()}`, params.signal);
 }

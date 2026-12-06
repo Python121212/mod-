@@ -12,10 +12,13 @@ import { uid } from "../utils";
 const CAT_HINTS: { match: string[]; cat: ModCategory }[] = [
   { match: ["optimization", "performance"], cat: "optimization" },
   { match: ["technology", "tech", "energy", "storage", "automation"], cat: "tech" },
-  { match: ["magic"], cat: "magic" },
-  { match: ["adventure", "combat", "mobs", "equipment"], cat: "adventure" },
+  { match: ["magic", "magical", "alchemy"], cat: "magic" },
+  /* モブは冒険とは別扱い（"mobs" は adventure より先に判定する） */
+  { match: ["mobs", "creatures", "bosses", "entities", "animals"], cat: "mobs" },
+  { match: ["adventure", "combat", "equipment", "dungeons"], cat: "adventure" },
   { match: ["worldgen", "biomes", "dimensions", "world"], cat: "world" },
   { match: ["decoration", "building", "cosmetic"], cat: "decoration" },
+  { match: ["food", "farming", "agriculture", "cooking"], cat: "food" },
   { match: ["library", "api"], cat: "library" },
   { match: ["shader", "shaders"], cat: "shader" },
   { match: ["utility", "management", "ui", "qol"], cat: "qol" },

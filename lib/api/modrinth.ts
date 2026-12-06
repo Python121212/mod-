@@ -118,6 +118,10 @@ export async function searchModrinth(params: ApiSearchParams): Promise<ApiSearch
   const facets: string[][] = [["project_type:mod"]];
   if (params.loader && params.loader !== "any") facets.push([`categories:${params.loader}`]);
   if (params.version && params.version !== "any") facets.push([`versions:${params.version}`]);
+  /* カテゴリは「または」で広げる（magic と magical など複数指定できる） */
+  if (params.category && params.category !== "any") {
+    facets.push(params.category.split(",").map((c) => `categories:${c.trim()}`));
+  }
 
   const index =
     params.sort === "updated"

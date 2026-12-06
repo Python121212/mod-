@@ -63,8 +63,10 @@ export type ModCategory =
   | "world"
   | "tech"
   | "magic"
+  | "mobs"
   | "adventure"
   | "decoration"
+  | "food"
   | "shader"
   | "library"
   | "misc";
@@ -192,13 +194,22 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
     description: "魔法システム・呪文",
   },
   {
+    id: "mobs",
+    label: "モブ・生物",
+    labelEn: "Mobs",
+    descriptionEn: "New creatures & bosses",
+    color: "#d96b3c",
+    icon: "chicken",
+    description: "新しいモブ・ボス・動物",
+  },
+  {
     id: "adventure",
     label: "冒険・戦闘",
     labelEn: "Adventure",
-    descriptionEn: "Dungeons, mobs, gear",
+    descriptionEn: "Dungeons, gear, combat",
     color: "#e0503f",
     icon: "redstone",
-    description: "ダンジョン・モブ・装備",
+    description: "ダンジョン・装備・戦闘",
   },
   {
     id: "decoration",
@@ -208,6 +219,15 @@ export const MOD_CATEGORIES: CategoryMeta[] = [
     color: "#c3a06a",
     icon: "plank",
     description: "ブロック・家具・内装",
+  },
+  {
+    id: "food",
+    label: "食べ物・農業",
+    labelEn: "Food & Farming",
+    descriptionEn: "Crops, cooking, animals",
+    color: "#8fbf3f",
+    icon: "wheat",
+    description: "料理・作物・農業",
   },
   {
     id: "shader",

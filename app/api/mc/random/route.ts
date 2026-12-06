@@ -1,0 +1,166 @@
+import { NextResponse } from "next/server";
+import { ApiError, isProvider, searchProvider } from "@/lib/api/provider";
+import {
+  MODRINTH_CATEGORY,
+  RANDOM_CATEGORIES,
+  RANDOM_VOCAB,
+  detectCategories,
+  sample,
+  type RandomCategory,
+} from "@/lib/random";
+import type { ApiProvider, ApiSearchHit } from "@/lib/api/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/mc/random?category=magic&loader=fabric&version=1.21.4&provider=modrinth&count=12
+ *
+ * カテゴリごとの語彙をランダムに選んで検索し、なるべく色々なMODを返す。
+ * 「魔法だけ」「モブだけ」のような縛りで、押すたびに違う顔ぶれを出すのが目的。
+ */
+
+/** 1 回の検索で混ぜる語数（語彙が多いカテゴリは多く） */
+const TERMS_PER_REQUEST = 3;
+/** 結果の最終的な件数 */
+const DEFAULT_COUNT = 12;
+
+type Candidate = { hit: ApiSearchHit; categories: Set<RandomCategory> };
+
+function isRandomCategory(v: string): v is RandomCategory {
+  return (RANDOM_CATEGORIES as string[]).includes(v);
+}
+
+/** カテゴリ判定に使うタグ（Modrinth は categories / CurseForge も categories に寄せる） */
+function tagsOf(hit: ApiSearchHit): string[] {
+  return [...hit.categories, ...hit.loaders];
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const provider = url.searchParams.get("provider") ?? "modrinth";
+  if (!isProvider(provider)) {
+    return NextResponse.json(
+      { error: "provider は modrinth か curseforge を指定してください。" },
+      { status: 400 }
+    );
+  }
+
+  const rawCat = url.searchParams.get("category") ?? "any";
+  const category: RandomCategory | "any" = isRandomCategory(rawCat) ? rawCat : "any";
+  const loader = url.searchParams.get("loader") ?? "any";
+  const version = url.searchParams.get("version") ?? "any";
+  const count = Math.min(Math.max(Number(url.searchParams.get("count") ?? DEFAULT_COUNT) || DEFAULT_COUNT, 1), 24);
+
+  /* 既に表示した slug を避けるためのヒント（クライアントから渡す） */
+  const exclude = new Set(
+    (url.searchParams.get("exclude") ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 60)
+  );
+
+  /* 語を選ぶ。「すべて」のときはカテゴリを 5 つだけ拾って 1 語ずつ
+     （11 カテゴリ全部に投げると遅く、上流APIのレート制限にも触れる） */
+  const pool: RandomCategory[] =
+    category === "any" ? sample(RANDOM_CATEGORIES, 5) : [category];
+
+  const terms: { term: string; cat: RandomCategory }[] = [];
+  for (const cat of pool) {
+    for (const t of sample(RANDOM_VOCAB[cat], category === "any" ? 1 : TERMS_PER_REQUEST)) {
+      terms.push({ term: t, cat });
+    }
+  }
+
+  try {
+    /* Modrinth はカテゴリ facet が効くので、条件を API 側でも絞る
+       （CurseForge は categoryId の数値で同じことをしている）。
+       対応表に無いカテゴリは API では絞らず、タグ判定だけに任せる。 */
+    const apiCategory =
+      category === "any"
+        ? undefined
+        : provider === "modrinth"
+          ? MODRINTH_CATEGORY[category]
+          : category;
+
+    const results = await Promise.allSettled(
+      terms.map(({ term }) =>
+        searchProvider({
+          q: term,
+          provider: provider as ApiProvider,
+          loader: loader === "any" ? undefined : loader,
+          version: version === "any" ? undefined : version,
+          category: apiCategory,
+          sort: "downloads",
+          offset: 0,
+          limit: 10,
+        })
+      )
+    );
+
+    const candidates: Candidate[] = [];
+    let failed = 0;
+    let firstError: unknown = null;
+    for (const r of results) {
+      if (r.status === "rejected") {
+        failed++;
+        firstError ??= r.reason;
+        continue;
+      }
+      for (const hit of r.value.hits) {
+        candidates.push({ hit, categories: detectCategories(tagsOf(hit)) });
+      }
+    }
+
+    /* 全部失敗 = ネットワークや上流APIの不調。空リストで誤魔化さずエラーを返す */
+    if (failed === results.length) throw firstError ?? new Error("all searches failed");
+
+    /* 同じ MOD の重複を除く */
+    const bySlug = new Map<string, Candidate>();
+    for (const c of candidates) {
+      if (!bySlug.has(c.hit.slug)) bySlug.set(c.hit.slug, c);
+    }
+    let unique = [...bySlug.values()];
+
+    /* 条件一致だけに寄せる（条件が付いているときのみ） */
+    const strict =
+      category !== "any" &&
+      unique.filter((c) => c.categories.has(category)).length >= 2;
+    if (strict) {
+      unique = unique.filter((c) => c.categories.has(category));
+    }
+
+    /* 既出は避ける。避けすぎて空になるなら除外を解除する */
+    const fresh = unique.filter((c) => !exclude.has(c.hit.slug.toLowerCase()));
+    const finalPool = fresh.length >= Math.min(count, 3) ? fresh : unique;
+
+    /* ランダムに並べて count 件 */
+    const picked = sample(finalPool, count);
+
+    return NextResponse.json(
+      {
+        hits: picked.map((c) => c.hit),
+        category,
+        provider,
+        terms: terms.map((t) => t.term),
+        poolSize: finalPool.length,
+        exhausted: fresh.length === 0 && unique.length > 0,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    if (err instanceof ApiError) {
+      const status = err.code === "missing_api_key" ? 503 : err.status >= 400 ? err.status : 502;
+      return NextResponse.json(
+        { error: err.message, code: err.code ?? "upstream_error", provider },
+        { status }
+      );
+    }
+    console.error("[api/mc/random] unexpected error:", err);
+    return NextResponse.json(
+      { error: "ランダム取得中にエラーが発生しました。", code: "internal_error", provider },
+      { status: 500 }
+    );
+  }
+}

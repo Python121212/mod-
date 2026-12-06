@@ -93,6 +93,25 @@ function client(): CurseforgeV1Client {
 /* 正規化ヘルパ                                                        */
 /* ---------------------------------------------------------------- */
 
+/**
+ * アプリ側カテゴリ → CurseForge の categoryId（Minecraft / Mods）。
+ * ランダム探索でカテゴリを絞るときに使う。値が分からないものは未指定にして、
+ * 検索語とクライアント側のタグ判定で寄せる。
+ */
+const CF_CATEGORY_ID: Record<string, number> = {
+  magic: 448, // Magic
+  mobs: 411, // Mobs
+  adventure: 412, // Adventure and RPG
+  optimization: 447, // Optimization
+  decoration: 424, // Decoration
+  food: 436, // Food
+  world: 406, // World Gen
+  tech: 417, // Technology
+  qol: 5191, // Utility & QoL
+  library: 421, // API and Library
+  shader: 6552, // Shaders
+};
+
 const LOADER_TO_CF: Record<string, number> = {
   forge: FileModLoaderType.Forge,
   fabric: FileModLoaderType.Fabric,
@@ -233,6 +252,8 @@ export async function searchCurseforge(params: ApiSearchParams): Promise<ApiSear
       modLoaderType:
         params.loader && params.loader !== "any" ? LOADER_TO_CF[params.loader] : undefined,
       gameVersion: params.version && params.version !== "any" ? params.version : undefined,
+      categoryId:
+        params.category && CF_CATEGORY_ID[params.category] ? CF_CATEGORY_ID[params.category] : undefined,
     });
 
     const hits = (res.data ?? []).map(toHit);

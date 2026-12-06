@@ -14,6 +14,14 @@ import { MC_VERSION_GROUPS } from "@/lib/mcversions";
 import { useDebounced } from "@/lib/useDebounced";
 import { LOADERS, PACK_SIDES, type LoaderId, type ModEntry, type PackSide } from "@/lib/types";
 import { detailToEntry } from "@/lib/api/toEntry";
+import {
+  RANDOM_CATEGORIES,
+  effectiveLoader,
+  randomCategoryLabel,
+  type RandomCategory,
+} from "@/lib/random";
+import { fetchRandomMods } from "@/lib/api/client";
+import { CATEGORY_ICONS } from "@/lib/pixelarts";
 import { guessPackSide, AUTO_SIDE_LABEL, type SideGuess } from "@/lib/autoSide";
 import { hexToRgba } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
@@ -88,6 +96,14 @@ export function PackAddSearch({
   const [busyId, setBusyId] = useState<string | null>(null);
   /** パックのバージョン/ローダーに合わせて検索するか */
   const [matchPack, setMatchPack] = useState(true);
+  /** ランダム探索モード（検索の代わりにカテゴリで抽選） */
+  const [randomMode, setRandomMode] = useState(false);
+  const [randomCat, setRandomCat] = useState<RandomCategory | "any">("any");
+  const [randomHits, setRandomHits] = useState<ApiSearchHit[]>([]);
+  const [randomLoading, setRandomLoading] = useState(false);
+  const [randomError, setRandomError] = useState<string | null>(null);
+  /** ランダム探索で既に出した slug（次の抽選で避ける） */
+  const randomSeenRef = useRef<string[]>([]);
   const [suggestions, setSuggestions] = useState<
     { provider: ApiProvider; id: string; slug: string; title: string; iconUrl: string | null; downloads: number; loaders: string[] }[]
   >([]);
@@ -180,6 +196,12 @@ export function PackAddSearch({
     setSide(defaultSide);
     setAutoSide(autoSideDefault);
     setGuesses({});
+    /* ランダム探索は開くたびに仕切り直し（前回の顔ぶれを残さない） */
+    setRandomMode(false);
+    setRandomHits([]);
+    setRandomCat("any");
+    setRandomError(null);
+    randomSeenRef.current = [];
     /* パック条件があれば「パックに合わせる」を既定 ON にし、
        ドロップダウンもその値に同期させて画面と実検索を一致させる */
     const hasPackCond = !!(packVersion || (packLoader && packLoader !== "vanilla"));
@@ -214,6 +236,7 @@ export function PackAddSearch({
     setResult(null);
     setError(null);
     setSuggestions([]);
+    setRandomHits([]);
   }, [provider]);
 
   /* Esc で閉じる（補完が開いていれば先に補完だけ閉じる） */
@@ -311,6 +334,36 @@ export function PackAddSearch({
     }
   };
 
+  /**
+   * ランダム探索。「パックの条件に合わせる」ON なら、パックの Ver/ローダーで
+   * 抽選するので、追加してすぐ使えるMODだけが出る。
+   */
+  const rollRandom = async (cat?: RandomCategory | "any") => {
+    if (randomLoading) return;
+    setRandomLoading(true);
+    setRandomError(null);
+    const useCat = cat ?? randomCat;
+    try {
+      const res = await fetchRandomMods({
+        category: useCat,
+        provider,
+        loader: effectiveLoader(matchPack && canMatchPack ? ((packLoader || "any") as LoaderId) : (loader as LoaderId)),
+        version: matchPack && canMatchPack && packVersion ? packVersion : version,
+        count: 9,
+        exclude: randomSeenRef.current,
+      });
+      randomSeenRef.current = [
+        ...randomSeenRef.current,
+        ...res.hits.map((h) => h.slug.toLowerCase()),
+      ].slice(-60);
+      setRandomHits(res.hits);
+    } catch (err) {
+      setRandomError((err as ClientApiError).message ?? "ランダム取得に失敗しました");
+    } finally {
+      setRandomLoading(false);
+    }
+  };
+
   /* 補完から選んだらそのまま追加（詳細は addHit 内で取得） */
   const addSuggestion = async (sg: (typeof suggestions)[number]) => {
     setShowSuggest(false);
@@ -338,7 +391,8 @@ export function PackAddSearch({
 
   if (!open) return null;
 
-  const hits = result?.hits ?? [];
+  /* ランダム探索中は検索結果の代わりに抽選結果を並べる（行の描画は共通） */
+  const hits = randomMode ? randomHits : (result?.hits ?? []);
   const cfReady = status?.curseforge.configured ?? false;
 
   return (
@@ -512,7 +566,78 @@ export function PackAddSearch({
             </div>
           )}
 
-          <div style={{ position: "relative" }}>
+          <div className="pack-search-modes" style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }}>
+            <button
+              className={`mc-btn mc-btn-sm ${randomMode ? "" : "mc-btn-primary"}`}
+              onClick={() => setRandomMode(false)}
+              aria-pressed={!randomMode}
+            >
+              <PixelIcon art="magnifier" size={12} /> 名前で検索
+            </button>
+            <button
+              className={`mc-btn mc-btn-sm ${randomMode ? "mc-btn-primary" : ""}`}
+              onClick={() => {
+                setRandomMode(true);
+                setShowSuggest(false);
+                if (randomHits.length === 0) void rollRandom();
+              }}
+              aria-pressed={randomMode}
+              title="魔法・モブなどの種類から、条件に合うMODをランダムに出す"
+            >
+              <PixelIcon art="dice" size={12} /> ランダム
+            </button>
+            {randomMode && (
+              <>
+                <span style={{ fontSize: 11, color: "var(--mc-dim)", marginLeft: 2 }}>種類:</span>
+                <button
+                  className={`mc-btn mc-btn-sm random-cat ${randomCat === "any" ? "mc-btn-primary" : ""}`}
+                  onClick={() => {
+                    setRandomCat("any");
+                    void rollRandom("any");
+                  }}
+                  aria-pressed={randomCat === "any"}
+                >
+                  すべて
+                </button>
+                {RANDOM_CATEGORIES.map((c) => {
+                  const on = randomCat === c;
+                  return (
+                    <button
+                      key={c}
+                      className="mc-btn mc-btn-sm random-cat"
+                      onClick={() => {
+                        setRandomCat(c);
+                        void rollRandom(c);
+                      }}
+                      aria-pressed={on}
+                      style={on ? { background: "var(--mc-accent)", borderColor: "var(--mc-accent)", color: "#0b0d12" } : undefined}
+                    >
+                      <PixelIcon art={CATEGORY_ICONS[c] ?? "cobblestone"} size={12} />{" "}
+                      {randomCategoryLabel(c, "ja")}
+                    </button>
+                  );
+                })}
+                <button className="mc-btn mc-btn-sm" onClick={() => void rollRandom()} disabled={randomLoading}>
+                  <PixelIcon art="dice" size={12} /> まわす
+                </button>
+              </>
+            )}
+          </div>
+
+          {randomMode && (
+            <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11, color: "var(--mc-dim)" }}>
+              {matchPack && canMatchPack ? (
+                <span>
+                  パックの条件（{packVersion || "Ver自由"} / {packLoader || "自由"}）で抽選中 — そのまま追加できます
+                </span>
+              ) : (
+                <span>条件なしで抽選中 — パックに合うかは各行の表示で確認できます</span>
+              )}
+              {randomError && <span style={{ color: "#ffb3a8" }}>{randomError}</span>}
+            </div>
+          )}
+
+          <div style={{ position: "relative", display: randomMode ? "none" : undefined }}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -783,7 +908,7 @@ export function PackAddSearch({
 
         {/* 結果 */}
         <div className="mc-scroll" style={{ flex: 1, overflowY: "auto", padding: 10, display: "grid", gap: 6, alignContent: "start" }}>
-          {!loading && !result && (
+          {!loading && !result && !randomMode && (
             <div style={{ padding: "32px 18px", textAlign: "center", color: "var(--mc-dim)", display: "grid", gap: 6, justifyItems: "center" }}>
               <PixelIcon art="crafting-table" size={38} />
               <p style={{ margin: "6px 0 0", fontSize: 12.5 }}>
@@ -791,6 +916,15 @@ export function PackAddSearch({
               </p>
               <p style={{ margin: 0, fontSize: 11 }}>
                 メモに無いMODでもOK — 自動でMODメモにも保存されます
+              </p>
+            </div>
+          )}
+
+          {randomMode && !randomLoading && randomHits.length === 0 && (
+            <div style={{ padding: "32px 18px", textAlign: "center", color: "var(--mc-dim)", display: "grid", gap: 6, justifyItems: "center" }}>
+              <PixelIcon art="dice" size={38} />
+              <p style={{ margin: "6px 0 0", fontSize: 12.5 }}>
+                種類を選ぶか「まわす」を押すと、条件に合うMODがランダムに出ます
               </p>
             </div>
           )}
@@ -815,7 +949,7 @@ export function PackAddSearch({
             </div>
           )}
 
-          {!loading && result && hits.length === 0 && (
+          {!loading && !randomLoading && result && hits.length === 0 && !randomMode && (
             <div style={{ padding: 24, textAlign: "center", color: "var(--mc-dim)", fontSize: 12.5 }}>
               該当するMODが見つかりませんでした
             </div>
@@ -889,7 +1023,7 @@ export function PackAddSearch({
                             : `このMODは ${packLoader} に対応していません`
                         }
                       >
-                        △ 非対応
+                        <span className="warn-tri" aria-hidden /> 非対応
                       </span>
                     )}
                     {autoSide && guesses[hit.slug] && (
@@ -984,9 +1118,17 @@ export function PackAddSearch({
             );
           })}
 
-          {!loading && result && hits.length > 0 && (
+          {!loading && !randomMode && result && hits.length > 0 && (
             <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--mc-dim)", padding: "6px 0" }}>
               全 {result.total.toLocaleString()} 件中 {hits.length} 件表示（キーワードを変えて絞り込めます）
+            </div>
+          )}
+
+          {randomMode && randomHits.length > 0 && (
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", padding: "4px 0" }}>
+              <button className="mc-btn mc-btn-sm" onClick={() => void rollRandom()} disabled={randomLoading}>
+                <PixelIcon art="dice" size={12} /> 別の顔ぶれ
+              </button>
             </div>
           )}
         </div>

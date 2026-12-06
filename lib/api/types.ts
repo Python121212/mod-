@@ -85,6 +85,8 @@ export type ApiSearchParams = {
   provider: ApiProvider;
   loader?: string;
   version?: string;
+  /** Modrinth のカテゴリ名（magic / mobs / technology など）。facet として使う */
+  category?: string;
   sort?: "relevance" | "downloads" | "updated" | "follows";
   offset?: number;
   limit?: number;

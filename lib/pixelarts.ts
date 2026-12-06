@@ -309,6 +309,66 @@ export const ITEM_ART: Record<string, PixelArt> = {
       "..dddd..",
     ],
   },
+  /** サイコロ（ランダム探索用） */
+  "dice": {
+    size: 8,
+    palette: { a: "#f7f9fc", b: "#8e97a6", c: "#23262c" },
+    rows: [
+      ".bbbbbb.",
+      "baaaaaab",
+      "baacaaab",
+      "baacaaab",
+      "baaaacab",
+      "baaaacab",
+      "baaaaaab",
+      ".bbbbbb.",
+    ],
+  },
+  /** シャッフル（並べ替え）: 交差する 2 本の矢印 */
+  "shuffle": {
+    size: 8,
+    palette: { a: "#eef7ee", b: "#7ddc7d" },
+    rows: [
+      "a......a",
+      "aa....aa",
+      "aaa..aaa",
+      "aaaaaaaa",
+      "aaaaaaaa",
+      "aaa..aaa",
+      "aa....aa",
+      "a......a",
+    ],
+  },
+  /** ニワトリ（モブ・生物カテゴリ用） */
+  "chicken": {
+    size: 8,
+    palette: { a: "#f4f4ef", b: "#cfd2cf", c: "#e8a13c", d: "#d94f3d" },
+    rows: [
+      "..dd....",
+      "..cb....",
+      ".aaab...",
+      "aaabab..",
+      "aaabab..",
+      ".aaab.b.",
+      "..aab...",
+      "..c.c...",
+    ],
+  },
+  /** リンゴ（食べ物カテゴリ用） */
+  "apple": {
+    size: 8,
+    palette: { a: "#e0503f", b: "#a8302a", c: "#6ee86e", d: "#3f8f3f" },
+    rows: [
+      "....c...",
+      "...cd...",
+      "..aaa...",
+      ".aaaaa..",
+      "abaaaaa.",
+      "abaaaaa.",
+      "abaaaaa.",
+      ".abbba..",
+    ],
+  },
   "shader": {
     size: 8,
     palette: { a: "#ffe9a0", b: "#ffc84a", c: "#e08f2c", d: "#8fb8ff" },
@@ -332,8 +392,10 @@ export const CATEGORY_ICONS: Record<string, string> = {
   world: "oak-log",
   tech: "furnace",
   magic: "ender-pearl",
+  mobs: "chicken",
   adventure: "diamond",
   decoration: "plank",
+  food: "apple",
   shader: "shader",
   library: "book",
   misc: "cobblestone",

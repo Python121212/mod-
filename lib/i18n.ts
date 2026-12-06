@@ -88,6 +88,7 @@ export const DICT: Dict = {
   "filter.import": { ja: "読み込み", en: "Import" },
   "filter.reset": { ja: "リセット", en: "Reset" },
   "filter.count": { ja: "件", en: "items" },
+  "filter.random": { ja: "ランダム", en: "Random" },
 
   /* ---------- 共有リンク ---------- */
   "share.button": { ja: "共有", en: "Share" },

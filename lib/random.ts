@@ -1,0 +1,377 @@
+import {
+  MOD_CATEGORIES,
+  type LoaderId,
+  type ModCategory,
+  type ModEntry,
+} from "./types";
+import { uid } from "./utils";
+
+/**
+ * 「ランダムにMODを出す」のための土台。
+ *
+ * MODの世界は 1 万件以上あるので、闇雲に検索しても似たような人気MODばかり
+ * 出てくる。ここでは
+ *   - カテゴリ（魔法・モブ・テクノロジー…）ごとに「何を検索するか」を語彙として持つ
+ *   - 毎回ランダムに語を選び、検索語にして投げる
+ *   - 同じMODばかり出ないよう、直近に出した名前を避ける
+ * ことで、押すたびに違う顔ぶれが出るようにする。
+ */
+
+export type RandomCategory = Exclude<ModCategory, "library">;
+
+/** カテゴリごとの「探す言葉」— Modrinth / CurseForge の両方でそれなりに当たる語を選ぶ */
+export const RANDOM_VOCAB: Record<RandomCategory, string[]> = {
+  magic: [
+    "ars nouveau",
+    "botania",
+    "blood magic",
+    "occultism",
+    "mystical agriculture",
+    "wizard",
+    "spell",
+    "rune",
+    "alchemy",
+    "witchcraft",
+    "mana",
+    "ritual",
+    "thaumcraft",
+    "sorcery",
+    "magic",
+  ],
+  mobs: [
+    "mob",
+    "creatures",
+    "boss",
+    "dragon",
+    "animals",
+    "monster",
+    "entity",
+    "golem",
+    "slime",
+    "penguin",
+    "butterfly",
+    "beast",
+    "undead",
+    "spider",
+    "pet",
+  ],
+  adventure: [
+    "dungeon",
+    "structures",
+    "combat",
+    "weapons",
+    "armor",
+    "bosses",
+    "loot",
+    "exploration",
+    "rpg",
+    "sword",
+    "shield",
+    "raid",
+    "quest",
+  ],
+  tech: [
+    "machine",
+    "automation",
+    "energy",
+    "tech",
+    "factory",
+    "storage",
+    "pipe",
+    "power",
+    "reactor",
+    "generator",
+    "create",
+    "industrial",
+  ],
+  world: [
+    "biome",
+    "worldgen",
+    "dimension",
+    "terrain",
+    "cave",
+    "nether",
+    "end",
+    "island",
+    "floating",
+    "world generation",
+    "ore",
+    "landscape",
+  ],
+  decoration: [
+    "furniture",
+    "decoration",
+    "building",
+    "blocks",
+    "interior",
+    "garden",
+    "lamp",
+    "chisel",
+    "roof",
+    "window",
+    "painting",
+  ],
+  food: [
+    "food",
+    "farming",
+    "crops",
+    "cooking",
+    "kitchen",
+    "harvest",
+    "drink",
+    "bakery",
+    "fruit",
+    "recipe",
+    "farm",
+  ],
+  optimization: [
+    "optimization",
+    "performance",
+    "fps",
+    "memory",
+    "fix",
+    "fast",
+    "sodium",
+    "render",
+    "loading",
+  ],
+  qol: [
+    "utility",
+    "quality of life",
+    "inventory",
+    "hud",
+    "minimap",
+    "tooltip",
+    "keybind",
+    "sorting",
+    "crafting",
+    "waypoint",
+    "info",
+  ],
+  shader: [
+    "shader",
+    "shaders",
+    "realistic",
+    "lighting",
+    "water",
+    "clouds",
+    "ray tracing",
+    "graphics",
+  ],
+  misc: [
+    "misc",
+    "random",
+    "fun",
+    "weird",
+    "cursed",
+    "meme",
+    "joke",
+    "gadget",
+  ],
+};
+
+/**
+ * アプリのカテゴリ → Modrinth のカテゴリ名。
+ * ここに無いものは facet を使わず、検索語とタグ判定で寄せる。
+ */
+export const MODRINTH_CATEGORY: Partial<Record<RandomCategory, string>> = {
+  magic: "magic",
+  mobs: "mobs",
+  adventure: "adventure",
+  tech: "technology",
+  world: "worldgen",
+  decoration: "decoration",
+  food: "food",
+  optimization: "optimization",
+  qol: "utility",
+};
+
+/** カテゴリ選択チップの並び順（ライブラリは単体では探しにくいので外す） */
+export const RANDOM_CATEGORIES: RandomCategory[] = [
+  "magic",
+  "mobs",
+  "adventure",
+  "tech",
+  "world",
+  "decoration",
+  "food",
+  "optimization",
+  "qol",
+  "shader",
+  "misc",
+];
+
+/* ------------------------------------------------------------------ */
+/* 乱数（テストしやすいように外から差し替えられる）                     */
+/* ------------------------------------------------------------------ */
+
+export function pickRandom<T>(list: T[], random: () => number = Math.random): T {
+  return list[Math.floor(random() * list.length) % list.length];
+}
+
+/** 配列から重複なしで n 件選ぶ（足りなければ全部） */
+export function sample<T>(list: T[], n: number, random: () => number = Math.random): T[] {
+  const copy = [...list];
+  const out: T[] = [];
+  while (copy.length > 0 && out.length < n) {
+    out.push(copy.splice(Math.floor(random() * copy.length), 1)[0]);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* 「このMODはこのカテゴリっぽいか」判定                               */
+/* ------------------------------------------------------------------ */
+
+/** Modrinth / CurseForge のカテゴリ名 → アプリのカテゴリ */
+const CATEGORY_SYNONYMS: Record<RandomCategory, string[]> = {
+  magic: ["magic", "magical", "mystical", "alchemy", "witchcraft", "spells", "mana"],
+  mobs: ["mobs", "mob", "creatures", "bosses", "boss", "entities", "animals", "monsters", "pets"],
+  adventure: [
+    "adventure",
+    "adventure and rpg",
+    "combat",
+    "equipment",
+    "dungeons",
+    "dungeon",
+    "rpg",
+    "exploration",
+    "weapons",
+    "armor",
+  ],
+  tech: [
+    "technology",
+    "tech",
+    "machines",
+    "automation",
+    "energy",
+    "industry",
+    "industrial",
+    "storage",
+    "transport",
+    "processing",
+  ],
+  world: [
+    "worldgen",
+    "world generation",
+    "biomes",
+    "biome",
+    "dimensions",
+    "dimension",
+    "terrain",
+    "ores",
+    "structures",
+  ],
+  decoration: ["decoration", "decorative", "building", "cosmetic", "furniture", "blocks"],
+  food: ["food", "farming", "agriculture", "cooking", "drinks", "crops", "plants"],
+  optimization: ["optimization", "performance"],
+  qol: [
+    "utility",
+    "management",
+    "quality of life",
+    "qol",
+    "ui",
+    "information",
+    "transport",
+    "maps",
+    "minimap",
+    "storage",
+    "tools",
+  ],
+  shader: ["shader", "shaders", "graphics", "realistic", "lighting"],
+  misc: ["misc", "other", "random", "fun", "cursed"],
+};
+
+export function categoryOfTag(tag: string): RandomCategory | null {
+  const t = tag.toLowerCase().trim();
+  for (const c of RANDOM_CATEGORIES) {
+    if (CATEGORY_SYNONYMS[c].some((s) => t === s || t.includes(s))) return c;
+  }
+  return null;
+}
+
+/** 検索結果のタグからカテゴリを推定（当たらなければ null） */
+export function detectCategories(tags: string[]): Set<RandomCategory> {
+  const out = new Set<RandomCategory>();
+  for (const tag of tags) {
+    const c = categoryOfTag(tag);
+    if (c) out.add(c);
+  }
+  return out;
+}
+
+/** カテゴリの表示名 */
+export function randomCategoryLabel(id: RandomCategory, locale: "ja" | "en"): string {
+  const meta = MOD_CATEGORIES.find((c) => c.id === id);
+  if (!meta) return id;
+  return locale === "en" ? meta.labelEn ?? meta.label : meta.label;
+}
+
+/* ------------------------------------------------------------------ */
+/* ローダー / バージョンの受け渡し                                     */
+/* ------------------------------------------------------------------ */
+
+export type RandomOptions = {
+  category: RandomCategory | "any";
+  loader: LoaderId | "any";
+  version: string | "any";
+};
+
+/** 検索APIへ渡す実効ローダー（vanilla は絞り込みなし扱い） */
+export function effectiveLoader(loader: LoaderId | "any"): string {
+  return loader === "any" || loader === "vanilla" ? "any" : loader;
+}
+
+/** 既に持っているMOD（slug / modId）を正規化して Set に */
+export function savedKeys(mods: ModEntry[]): Set<string> {
+  const out = new Set<string>();
+  for (const m of mods) {
+    out.add(m.modId.toLowerCase());
+    const apiLink = m.links.find((l) => /modrinth\.com|curseforge\.com/i.test(l.url));
+    if (apiLink) {
+      const slug = apiLink.url.split("/").filter(Boolean).pop();
+      if (slug) out.add(slug.toLowerCase());
+    }
+  }
+  return out;
+}
+
+/** 詳細取得に失敗したヒットの簡易 ModEntry（メモとして最低限保存できる形） */
+export function hitToEntry(hit: import("./api/types").ApiSearchHit): ModEntry {
+  const nowIso = new Date().toISOString();
+  const loaders = hit.loaders
+    .map((l) => l.toLowerCase())
+    .filter((l): l is LoaderId =>
+      l === "forge" || l === "fabric" || l === "neoforge" || l === "quilt" || l === "vanilla"
+    );
+  return {
+    id: uid("mod"),
+    name: hit.title,
+    modId: hit.slug,
+    loader: loaders.length ? loaders : ["fabric"],
+    mcVersions: hit.gameVersions.slice(0, 8),
+    category: detectSingleCategory(hit.categories) ?? "misc",
+    summary: hit.description.slice(0, 160),
+    memo: `[${hit.provider === "modrinth" ? "Modrinth" : "CurseForge"}] ${hit.title} — ${hit.description}`,
+    dependencies: [],
+    compatible: [],
+    conflicts: [],
+    links: [
+      {
+        label: hit.provider === "modrinth" ? "Modrinth" : "CurseForge",
+        url: hit.url,
+      },
+    ],
+    installed: false,
+    favorite: false,
+    config: "",
+    tags: hit.categories.slice(0, 6),
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+}
+
+export function detectSingleCategory(tags: string[]): RandomCategory | null {
+  const found = [...detectCategories(tags)];
+  return found.length > 0 ? found[0] : null;
+}
