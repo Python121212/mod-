@@ -386,3 +386,35 @@ export async function getCurseforgeMod(idOrSlug: string): Promise<ApiModDetail> 
     return mapError(err);
   }
 }
+
+/**
+ * 疎通確認: CurseForge がこのキーを受け付けるかを 1 リクエストで判定する。
+ * 例外は投げず、結果だけ返す（/api/mc/status 用）。キーの値は返さない。
+ */
+export async function probeCurseforgeKey(): Promise<
+  { ok: true } | { ok: false; status: number | null; reason: string }
+> {
+  if (!hasCurseforgeKey()) {
+    return { ok: false, status: null, reason: "missing_api_key" };
+  }
+  try {
+    await client().getCategories();
+    return { ok: true };
+  } catch (err) {
+    const status =
+      typeof (err as { status?: unknown })?.status === "number"
+        ? ((err as { status: number }).status)
+        : null;
+    const reason =
+      status === 403
+        ? "forbidden_key_rejected" // 承認待ち / 無効 / PAT
+        : status === 401
+          ? "unauthorized_key_rejected"
+          : status === 429
+            ? "rate_limited"
+            : status === null
+              ? "network_error"
+              : `upstream_${status}`;
+    return { ok: false, status, reason };
+  }
+}
