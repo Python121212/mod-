@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   LOADERS,
   PACK_SIDES,
@@ -82,15 +82,53 @@ export function PackView({
   }, [packMods, tab, search]);
 
   /* パックに入っていないMOD（追加候補） */
+  /** メモ一覧もパックのバージョン/ローダーで絞るか */
+  const [matchPack, setMatchPack] = useState(true);
+
+  /** パック条件に合うか（メモ用。mcVersions/loader は配列） */
+  const fitsPack = useCallback(
+    (m: ModEntry) => {
+      const ver = pack.mcVersion.trim();
+      const ldr = pack.loader;
+      if (ver) {
+        const ok = m.mcVersions.some(
+          (v) => v === ver || v.startsWith(ver) || ver.startsWith(v)
+        );
+        if (!ok) return false;
+      }
+      if (ldr && ldr !== "vanilla" && m.loader.length > 0) {
+        const l = ldr.toLowerCase();
+        const ok = m.loader.some((x) => {
+          const y = String(x).toLowerCase();
+          return y === l || (l === "forge" && y === "neoforge") || (l === "neoforge" && y === "forge");
+        });
+        if (!ok) return false;
+      }
+      return true;
+    },
+    [pack.mcVersion, pack.loader]
+  );
+
+  /** パック条件があるか */
+  const hasPackCond = !!(pack.mcVersion.trim() || (pack.loader && pack.loader !== "vanilla"));
+
   const available = useMemo(() => {
     const inPack = new Set(pack.mods.map((m) => m.memoModId));
     const q = search.trim().toLowerCase();
     return mods.filter((m) => {
       if (inPack.has(m.id)) return false;
+      if (matchPack && hasPackCond && !fitsPack(m)) return false;
       if (!q) return true;
       return [m.name, m.modId, m.summary].join(" ").toLowerCase().includes(q);
     });
-  }, [mods, pack.mods, search]);
+  }, [mods, pack.mods, search, matchPack, hasPackCond, fitsPack]);
+
+  /** 条件に合わず隠している件数 */
+  const hiddenByPack = useMemo(() => {
+    if (!matchPack || !hasPackCond) return 0;
+    const inPack = new Set(pack.mods.map((m) => m.memoModId));
+    return mods.filter((m) => !inPack.has(m.id) && !fitsPack(m)).length;
+  }, [mods, pack.mods, matchPack, hasPackCond, fitsPack]);
 
   const counts = useMemo(() => {
     const c: Record<PackSide, number> = { client: 0, both: 0, server: 0 };
@@ -333,8 +371,44 @@ export function PackView({
               overflowY: "auto",
             }}
           >
-            <div style={{ fontSize: 11.5, color: "var(--mc-dim)", marginBottom: 6 }}>
-              メモに登録済みの MOD から選んで追加します（未登録の MOD は「検索して追加」へ）
+            <div
+              style={{
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+                flexWrap: "wrap",
+                marginBottom: 6,
+                fontSize: 11.5,
+                color: "var(--mc-dim)",
+              }}
+            >
+              <span>メモに登録済みの MOD から選んで追加します</span>
+              {hasPackCond && (
+                <label
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    cursor: "pointer",
+                    color: matchPack ? "var(--mc-accent)" : "var(--mc-dim)",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    className="mc-check"
+                    checked={matchPack}
+                    onChange={(e) => setMatchPack(e.target.checked)}
+                  />
+                  {pack.mcVersion ? `MC ${pack.mcVersion}` : ""}
+                  {pack.mcVersion && pack.loader ? " / " : ""}
+                  {pack.loader !== "vanilla" ? pack.loader : ""} に合うものだけ
+                </label>
+              )}
+              {hiddenByPack > 0 && (
+                <span style={{ color: "var(--mc-gold)" }}>
+                  （{hiddenByPack} 件を非表示）
+                </span>
+              )}
             </div>
             <div style={{ display: "grid", gap: 4 }}>
               {available.length === 0 && (
@@ -517,6 +591,9 @@ export function PackView({
             existingModIds={mods.map((m) => m.modId)}
             packModIds={packMods.map((x) => x.mod.modId)}
             defaultSide="both"
+            packVersion={pack.mcVersion}
+            packLoader={pack.loader}
+            packName={pack.name}
           />
         )}
 

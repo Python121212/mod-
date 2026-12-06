@@ -38,6 +38,12 @@ type Props = {
   defaultSide?: PackSide;
   /** 追加先を自動判定する（既定 ON） */
   autoSide?: boolean;
+  /** 追加先パックの対象MCバージョン（空なら絞り込みなし） */
+  packVersion?: string;
+  /** 追加先パックの想定ローダー */
+  packLoader?: string;
+  /** パック名（見出しに出す） */
+  packName?: string;
 };
 
 const SORT_OPTIONS = [
@@ -61,6 +67,9 @@ export function PackAddSearch({
   packModIds,
   defaultSide = "both",
   autoSide: autoSideDefault = true,
+  packVersion = "",
+  packLoader = "",
+  packName = "",
 }: Props) {
   const [provider, setProvider] = useState<ApiProvider>("modrinth");
   const [q, setQ] = useState("");
@@ -77,6 +86,8 @@ export function PackAddSearch({
   const [guesses, setGuesses] = useState<Record<string, SideGuess>>({});
   const [added, setAdded] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** パックのバージョン/ローダーに合わせて検索するか */
+  const [matchPack, setMatchPack] = useState(true);
   const [suggestions, setSuggestions] = useState<
     { provider: ApiProvider; id: string; slug: string; title: string; iconUrl: string | null; downloads: number; loaders: string[] }[]
   >([]);
@@ -85,6 +96,39 @@ export function PackAddSearch({
   const inputRef = useRef<HTMLInputElement>(null);
   const reqRef = useRef<AbortController | null>(null);
   const debouncedQ = useDebounced(q, 320);
+
+  /** パック条件が使えるか（バージョン or ローダーが設定されている） */
+  const canMatchPack = !!(packVersion || (packLoader && packLoader !== "vanilla"));
+
+  /** 実際に検索APIへ渡す条件。パックに合わせる ON ならパック条件を優先する */
+  const effLoader = matchPack && canMatchPack && packLoader ? packLoader : loader;
+  const effVersion = matchPack && canMatchPack && packVersion ? packVersion : version;
+
+  /** パックの条件そのもの（結果行の適合チェック用） */
+  const packCondition = { version: packVersion, loader: packLoader };
+
+  const matchesPack = useCallback(
+    (hit: ApiSearchHit) => {
+      if (!canMatchPack) return true;
+      if (packVersion && !hit.gameVersions.includes(packVersion)) {
+        /* 表記ゆれ（1.21.5 と 1.21.5-pre 等）は前方一致で許容 */
+        const loose = hit.gameVersions.some(
+          (v) => v === packVersion || v.startsWith(packVersion) || packVersion.startsWith(v)
+        );
+        if (!loose) return false;
+      }
+      if (packLoader && packLoader !== "vanilla") {
+        const l = packLoader.toLowerCase();
+        const has = hit.loaders.some((x) => {
+          const y = x.toLowerCase();
+          return y === l || (l === "forge" && y === "neoforge") || (l === "neoforge" && y === "forge");
+        });
+        if (!has && hit.loaders.length > 0) return false;
+      }
+      return true;
+    },
+    [canMatchPack, packVersion, packLoader]
+  );
 
   const existing = useMemo(
     () => new Set(existingModIds.map((x) => x.toLowerCase())),
@@ -103,8 +147,8 @@ export function PackAddSearch({
         const res = await searchMods({
           q: queryOverride ?? q,
           provider,
-          loader,
-          version,
+          loader: effLoader,
+          version: effVersion,
           sort,
           offset: 0,
           limit: 24,
@@ -122,10 +166,10 @@ export function PackAddSearch({
         setLoading(false);
       }
     },
-    [q, provider, loader, version, sort]
+    [q, provider, effLoader, effVersion, sort]
   );
 
-  /* 開いたときの初期化 */
+  /* 開いたときの初期化（パックのバージョン/ローダーを引き継ぐ） */
   useEffect(() => {
     if (!open) return;
     setError(null);
@@ -136,12 +180,34 @@ export function PackAddSearch({
     setSide(defaultSide);
     setAutoSide(autoSideDefault);
     setGuesses({});
+    /* パック条件があれば「パックに合わせる」を既定 ON にし、
+       ドロップダウンもその値に同期させて画面と実検索を一致させる */
+    const hasPackCond = !!(packVersion || (packLoader && packLoader !== "vanilla"));
+    setMatchPack(hasPackCond);
+    setLoader(hasPackCond && packLoader ? packLoader : "any");
+    setVersion(hasPackCond && packVersion ? packVersion : "any");
     const ctrl = new AbortController();
     fetchStatus(ctrl.signal)
       .then(setStatus)
       .catch(() => setStatus(null));
     return () => ctrl.abort();
-  }, [open, defaultSide, autoSideDefault]);
+  }, [open, defaultSide, autoSideDefault, packVersion, packLoader]);
+
+  /* パックの条件が変わったら、それに合わせて再検索する */
+  const condKey = `${packVersion}|${packLoader}`;
+  const lastCond = useRef(condKey);
+  useEffect(() => {
+    if (!open) return;
+    if (lastCond.current === condKey) return;
+    lastCond.current = condKey;
+    if (!matchPack) return;
+    const hasPackCond = !!(packVersion || (packLoader && packLoader !== "vanilla"));
+    setLoader(hasPackCond && packLoader ? packLoader : "any");
+    setVersion(hasPackCond && packVersion ? packVersion : "any");
+    setMatchPack(hasPackCond);
+    if (result) void runSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [condKey, open]);
 
   /* プロバイダ切替時は結果だけクリア（検索語は残す） */
   useEffect(() => {
@@ -323,7 +389,7 @@ export function PackAddSearch({
               パックにMODを追加
             </h2>
             <p style={{ margin: 0, fontSize: 11, color: "var(--mc-dim)" }}>
-              検索して、追加先を選んでワンクリック追加
+              {packName ? `${packName} に合う MOD を検索` : "検索して、追加先を選んでワンクリック追加"}
             </p>
           </div>
 
@@ -367,6 +433,85 @@ export function PackAddSearch({
             borderBottom: "1px solid var(--mc-line-soft)",
           }}
         >
+          {/* パックのバージョン / ローダーに合わせる */}
+          {canMatchPack && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+                padding: "7px 10px",
+                border: `1px solid ${matchPack ? "rgba(94,230,94,.45)" : "var(--mc-line)"}`,
+                background: matchPack ? "rgba(94,230,94,.08)" : "rgba(255,255,255,.02)",
+                fontSize: 12,
+              }}
+            >
+              <label
+                style={{ display: "inline-flex", alignItems: "center", gap: 7, cursor: "pointer" }}
+              >
+                <input
+                  type="checkbox"
+                  className="mc-check"
+                  checked={matchPack}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    setMatchPack(on);
+                    setLoader(on && packLoader ? packLoader : "any");
+                    setVersion(on && packVersion ? packVersion : "any");
+                    setResult(null);
+                  }}
+                />
+                <strong>このパックの条件だけで探す</strong>
+              </label>
+              <span style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>条件:</span>
+              <select
+                value={effVersion === "any" ? "any" : effVersion}
+                onChange={(e) => {
+                  /* バナーで直接変えたら、それに合わせて検索し直す */
+                  const v = e.target.value;
+                  setVersion(v);
+                  setMatchPack(false);
+                  setResult(null);
+                }}
+                aria-label="検索するMCバージョン"
+                style={{ width: "auto", fontSize: 12, padding: "2px 6px" }}
+              >
+                <option value="any">Ver: すべて</option>
+                {MC_VERSION_GROUPS.map((g) => (
+                  <optgroup key={g.label} label={g.label}>
+                    {g.versions.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <select
+                value={effLoader}
+                onChange={(e) => {
+                  setLoader(e.target.value);
+                  setMatchPack(false);
+                  setResult(null);
+                }}
+                aria-label="検索するローダー"
+                style={{ width: "auto", fontSize: 12, padding: "2px 6px" }}
+              >
+                {LOADER_OPTIONS.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.id === "any" ? "ローダー: すべて" : l.label}
+                  </option>
+                ))}
+              </select>
+              <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
+                {matchPack
+                  ? "合わない MOD は下に「非対応」と出ます"
+                  : "条件を変えて検索中"}
+              </span>
+            </div>
+          )}
+
           <div style={{ position: "relative" }}>
             <form
               onSubmit={(e) => {
@@ -571,35 +716,6 @@ export function PackAddSearch({
             )}
             <div style={{ flex: 1 }} />
             <select
-              value={loader}
-              onChange={(e) => setLoader(e.target.value)}
-              style={{ width: "auto", fontSize: 12, padding: "3px 8px" }}
-              aria-label="ローダー"
-            >
-              {LOADER_OPTIONS.map((l) => (
-                <option key={l.id} value={l.id}>
-                  ローダー: {l.label}
-                </option>
-              ))}
-            </select>
-            <select
-              value={version}
-              onChange={(e) => setVersion(e.target.value)}
-              style={{ width: "auto", fontSize: 12, fontFamily: "var(--font-pixel)", padding: "3px 8px" }}
-              aria-label="MCバージョン"
-            >
-              <option value="any">Ver: すべて</option>
-              {MC_VERSION_GROUPS.map((g) => (
-                <optgroup key={g.label} label={g.label}>
-                  {g.versions.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
               style={{ width: "auto", fontSize: 12, padding: "3px 8px" }}
@@ -709,6 +825,8 @@ export function PackAddSearch({
             const alreadyAdded = added.includes(hit.slug);
             const alreadyInPack = inPack.has(hit.slug.toLowerCase());
             const exists = existing.has(hit.slug.toLowerCase());
+            /* パックの条件（バージョン/ローダー）に合わない MOD */
+            const unfit = canMatchPack && !matchesPack(hit);
             return (
               <div
                 key={`${hit.provider}-${hit.id}`}
@@ -718,9 +836,10 @@ export function PackAddSearch({
                   gap: 9,
                   padding: 8,
                   borderRadius: 0,
-                  background: "rgba(255,255,255,.022)",
-                  border: "1px solid var(--mc-line-soft)",
+                  background: unfit ? "rgba(224,80,63,.06)" : "rgba(255,255,255,.022)",
+                  border: `1px solid ${unfit ? "rgba(224,80,63,.35)" : "var(--mc-line-soft)"}`,
                   alignItems: "center",
+                  opacity: unfit ? 0.72 : 1,
                 }}
               >
                 {hit.iconUrl ? (
@@ -760,6 +879,19 @@ export function PackAddSearch({
                         メモ済
                       </span>
                     )}
+                    {unfit && (
+                      <span
+                        className="mc-chip"
+                        style={{ fontSize: 9.5, color: "#ff9a8d", background: "rgba(224,80,63,.16)" }}
+                        title={
+                          packVersion && !hit.gameVersions.includes(packVersion)
+                            ? `このMODは MC ${packVersion} に対応していません`
+                            : `このMODは ${packLoader} に対応していません`
+                        }
+                      >
+                        △ 非対応
+                      </span>
+                    )}
                     {autoSide && guesses[hit.slug] && (
                       <span
                         className="mc-chip"
@@ -781,11 +913,39 @@ export function PackAddSearch({
                     <span style={{ fontSize: 10.5, color: "var(--mc-accent-deep)", fontWeight: 700 }}>
                       ↓ {formatDownloads(hit.downloads)}
                     </span>
-                    {hit.loaders.slice(0, 3).map((l) => (
-                      <span key={l} className="mc-chip" style={{ fontSize: 9, color: "#9aa3b2", background: "rgba(255,255,255,.05)" }}>
-                        {l}
+                    {hit.loaders.slice(0, 3).map((l) => {
+                      const isPackLoader = packLoader && l.toLowerCase() === packLoader.toLowerCase();
+                      return (
+                        <span
+                          key={l}
+                          className="mc-chip"
+                          style={{
+                            fontSize: 9.5,
+                            color: isPackLoader ? "#8df08d" : "#9aa3b2",
+                            background: isPackLoader ? "rgba(94,230,94,.14)" : "rgba(255,255,255,.05)",
+                          }}
+                        >
+                          {l}
+                        </span>
+                      );
+                    })}
+                    {hit.gameVersions.length > 0 && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontFamily: "var(--font-pixel)",
+                          color:
+                            packVersion && hit.gameVersions.includes(packVersion)
+                              ? "#8df08d"
+                              : "var(--mc-dim)",
+                          whiteSpace: "nowrap",
+                        }}
+                        title={hit.gameVersions.slice(0, 8).join(", ")}
+                      >
+                        {hit.gameVersions[0]}
+                        {hit.gameVersions.length > 1 && ` +${hit.gameVersions.length - 1}`}
                       </span>
-                    ))}
+                    )}
                     <ProviderBadge provider={hit.provider} size="sm" />
                   </div>
                 </div>
