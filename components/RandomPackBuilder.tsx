@@ -11,14 +11,15 @@ import {
   themeLabel,
   type PackTheme,
 } from "@/lib/random";
-import { fetchModDetail, fetchRandomPack } from "@/lib/api/client";
-import type { ApiProvider, ApiSearchHit } from "@/lib/api/types";
+import { fetchModDetail, fetchRandomPack, fetchStatus, type ProviderChoice, type ProviderStatus, type ProviderWarning } from "@/lib/api/client";
+import type { ApiSearchHit } from "@/lib/api/types";
 import { formatDownloads } from "@/lib/api/types";
 import { detailToEntry } from "@/lib/api/toEntry";
 import { hitToEntry } from "@/lib/random";
 import { guessPackSide } from "@/lib/autoSide";
 import { PixelIcon } from "./PixelIcon";
-import { PROVIDER_META } from "./curseforge/ProviderBadge";
+import { ProviderBadge, PROVIDER_META } from "./curseforge/ProviderBadge";
+import { ProviderToggle } from "./curseforge/ProviderToggle";
 
 type Props = {
   open: boolean;
@@ -48,7 +49,7 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
   const [theme, setTheme] = useState<PackTheme>("modern");
   const [loader, setLoader] = useState<LoaderId>("fabric");
   const [version, setVersion] = useState<string>("1.21.4");
-  const [provider, setProvider] = useState<ApiProvider>("modrinth");
+  const [provider, setProvider] = useState<ProviderChoice>("both");
   const [size, setSize] = useState(12);
 
   const [hits, setHits] = useState<ApiSearchHit[]>([]);
@@ -56,6 +57,9 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 両方検索で片方だけ失敗したときの通知 */
+  const [warnings, setWarnings] = useState<ProviderWarning[]>([]);
+  const [status, setStatus] = useState<ProviderStatus | null>(null);
   const [creating, setCreating] = useState(false);
   const [createProgress, setCreateProgress] = useState({ done: 0, total: 0 });
   const [packName, setPackName] = useState("");
@@ -84,9 +88,11 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
         });
         setHits(res.hits);
         setTerms(res.terms ?? []);
+        setWarnings(res.warnings ?? []);
         setStep("preview");
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
+        setWarnings([]);
         setError((err as { message?: string }).message ?? (ja ? "生成に失敗しました" : "Generation failed"));
       } finally {
         setLoading(false);
@@ -97,6 +103,16 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
   );
 
   /* 開いたら名前とテーマ選択に戻す */
+  /* 起動時に配布元の設定状況（CurseForge のキー有無）を確認 */
+  useEffect(() => {
+    if (!open) return;
+    const ctrl = new AbortController();
+    fetchStatus(ctrl.signal)
+      .then(setStatus)
+      .catch(() => setStatus(null));
+    return () => ctrl.abort();
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     setStep("theme");
@@ -315,23 +331,17 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                 ))}
               </select>
               <div style={{ flex: 1 }} />
-              <div style={{ display: "flex", gap: 4 }}>
-                {(["modrinth", "curseforge"] as ApiProvider[]).map((p) => {
-                  const meta = PROVIDER_META[p];
-                  const on = provider === p;
-                  return (
-                    <button
-                      key={p}
-                      className="mc-btn mc-btn-sm"
-                      onClick={() => setProvider(p)}
-                      aria-pressed={on}
-                      style={on ? { background: meta.color, borderColor: meta.color, color: "#0b0d12" } : { color: "var(--mc-muted)" }}
-                    >
-                      {meta.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <ProviderToggle
+                value={provider}
+                onChange={(next) => {
+                  setProvider(next);
+                  setError(null);
+                  setWarnings([]);
+                }}
+                curseforgeReady={status?.curseforge.configured}
+                size="sm"
+                ja={ja}
+              />
             </div>
 
             {/* テーマの説明 */}
@@ -359,6 +369,25 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
             {error && (
               <div className="mc-panel" style={{ padding: "8px 10px", borderColor: "rgba(224,80,63,.5)", color: "#ffb3a8", fontSize: 12 }}>
                 {error}
+              </div>
+            )}
+
+            {/* 両方検索で片方だけ落ちたとき（結果自体は出ている） */}
+            {warnings.length > 0 && !error && (
+              <div
+                className="mc-panel"
+                style={{ padding: "6px 10px", borderColor: "rgba(242,201,76,.45)", color: "#ffd98e", fontSize: 11.5, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+              >
+                <span>{ja ? "一部の配布元から取得できませんでした:" : "Some sources failed:"}</span>
+                {warnings.map((w) => (
+                  <span key={w.provider} style={{ fontWeight: 700 }}>
+                    {PROVIDER_META[w.provider].label}
+                  </span>
+                ))}
+                {warnings.some((w) => w.provider === "curseforge") &&
+                  status &&
+                  !status.curseforge.configured &&
+                  (ja ? "（CurseForge は API キー未設定）" : "(CurseForge has no API key)")}
               </div>
             )}
 
@@ -487,6 +516,8 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                         <span style={{ fontSize: 10, color: "var(--mc-accent-deep)", fontWeight: 700 }}>
                           ↓ {formatDownloads(hit.downloads)}
                         </span>
+                        {/* 両方検索だと配布元が混ざるので、どちら由来かを出す */}
+                        <ProviderBadge provider={hit.provider} size="sm" />
                         {hit.loaders.slice(0, 2).map((l) => (
                           <span key={l} className="mc-chip" style={{ fontSize: 9, color: "#c2c9d4", background: "rgba(255,255,255,.06)" }}>
                             {l}

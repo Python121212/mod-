@@ -6,6 +6,9 @@ import type {
   ApiSearchHit,
   ApiSearchResult,
 } from "./types";
+import type { ProviderChoice } from "./providers";
+
+export type { ProviderChoice };
 
 export type ProviderStatus = Record<
   ApiProvider,
@@ -51,16 +54,25 @@ export async function fetchStatus(signal?: AbortSignal): Promise<ProviderStatus>
   return data.status;
 }
 
+/** 片方の配布元だけ失敗したときの情報（両方検索時のみ入る） */
+export type ProviderWarning = { provider: ApiProvider; message: string; code?: string };
+
+/** 検索結果 + 両方検索時の警告・要求した配布元の指定 */
+export type SearchResponse = ApiSearchResult & {
+  provider: ProviderChoice;
+  warnings?: ProviderWarning[];
+};
+
 export async function searchMods(params: {
   q: string;
-  provider: ApiProvider;
+  provider: ProviderChoice;
   loader?: string;
   version?: string;
   sort?: string;
   offset?: number;
   limit?: number;
   signal?: AbortSignal;
-}): Promise<ApiSearchResult> {
+}): Promise<SearchResponse> {
   const qs = new URLSearchParams({
     provider: params.provider,
     q: params.q ?? "",
@@ -70,7 +82,28 @@ export async function searchMods(params: {
   if (params.loader && params.loader !== "any") qs.set("loader", params.loader);
   if (params.version && params.version !== "any") qs.set("version", params.version);
   if (params.sort) qs.set("sort", params.sort);
-  return getJson<ApiSearchResult>(`/api/mc/search?${qs.toString()}`, params.signal);
+  return getJson<SearchResponse>(`/api/mc/search?${qs.toString()}`, params.signal);
+}
+
+export type Suggestion = {
+  provider: ApiProvider;
+  id: string;
+  slug: string;
+  title: string;
+  iconUrl: string | null;
+  downloads: number;
+  loaders: string[];
+};
+
+/** 入力補完（provider=both なら両方から混ぜて返る） */
+export async function fetchSuggest(params: {
+  q: string;
+  provider: ProviderChoice;
+  signal?: AbortSignal;
+}): Promise<Suggestion[]> {
+  const qs = new URLSearchParams({ q: params.q, provider: params.provider });
+  const data = await getJson<{ items: Suggestion[] }>(`/api/mc/suggest?${qs.toString()}`, params.signal);
+  return data.items ?? [];
 }
 
 export async function fetchModDetail(
@@ -89,15 +122,16 @@ export async function fetchModDetail(
 export type RandomResult = {
   hits: ApiSearchHit[];
   category: string;
-  provider: ApiProvider;
+  provider: ProviderChoice;
   terms: string[];
   poolSize: number;
   exhausted: boolean;
+  warnings?: ProviderWarning[];
 };
 
 export async function fetchRandomMods(params: {
   category: string;
-  provider: ApiProvider;
+  provider: ProviderChoice;
   loader?: string;
   version?: string;
   count?: number;
@@ -119,19 +153,20 @@ export async function fetchRandomMods(params: {
 
 export type RandomPackResult = {
   theme: string;
-  provider: ApiProvider;
+  provider: ProviderChoice;
   loader: string;
   version: string;
   terms: string[];
   hits: ApiSearchHit[];
   /** ローダー/バージョン条件に合った件数 */
   fitCount: number;
+  warnings?: ProviderWarning[];
 };
 
 /** テーマから MOD パックを丸ごと自動生成する */
 export async function fetchRandomPack(params: {
   theme: string;
-  provider: ApiProvider;
+  provider: ProviderChoice;
   loader?: string;
   version?: string;
   size?: number;

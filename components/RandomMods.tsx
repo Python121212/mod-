@@ -19,12 +19,20 @@ import {
   type RandomCategory,
 } from "@/lib/random";
 import { LOADERS as LOADER_LIST } from "@/lib/types";
-import { fetchRandomMods, type RandomResult } from "@/lib/api/client";
-import type { ApiProvider, ApiSearchHit } from "@/lib/api/types";
+import {
+  fetchRandomMods,
+  fetchStatus,
+  type ProviderChoice,
+  type ProviderStatus,
+  type ProviderWarning,
+  type RandomResult,
+} from "@/lib/api/client";
+import type { ApiSearchHit } from "@/lib/api/types";
 import { formatDownloads } from "@/lib/api/types";
 import { PixelIcon } from "./PixelIcon";
 import { CATEGORY_ICONS } from "@/lib/pixelarts";
-import { PROVIDER_META } from "./curseforge/ProviderBadge";
+import { ProviderBadge, PROVIDER_META } from "./curseforge/ProviderBadge";
+import { ProviderToggle } from "./curseforge/ProviderToggle";
 
 type Props = {
   open: boolean;
@@ -58,13 +66,16 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
   const [theme, setTheme] = useState<PackTheme | null>(null);
   const [loader, setLoader] = useState<LoaderId | "any">(packLoader ?? "any");
   const [version, setVersion] = useState<string>(packVersion || "any");
-  const [provider, setProvider] = useState<ApiProvider>("modrinth");
+  const [provider, setProvider] = useState<ProviderChoice>("both");
 
   /** 画面に出ている顔ぶれ */
   const [shown, setShown] = useState<ApiSearchHit[]>([]);
   const [terms, setTerms] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** 両方検索で片方だけ失敗したときの通知 */
+  const [warnings, setWarnings] = useState<ProviderWarning[]>([]);
+  const [status, setStatus] = useState<ProviderStatus | null>(null);
   const [savedSlugs, setSavedSlugs] = useState<Set<string>>(new Set());
   const [savingSlug, setSavingSlug] = useState<string | null>(null);
   const [rolls, setRolls] = useState(0);
@@ -100,6 +111,7 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
           ...res.hits.map((h) => h.slug.toLowerCase()),
         ].slice(-STACK_MAX);
         setTerms(res.terms ?? []);
+        setWarnings(res.warnings ?? []);
         setRolls((n) => n + 1);
         setShown((prev) => {
           const base = opts.append ? prev : [];
@@ -109,6 +121,7 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
         });
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
+        setWarnings([]);
         setError(
           (err as { message?: string }).message ??
             (ja ? "取得に失敗しました" : "Failed to load mods")
@@ -122,6 +135,16 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
   );
 
   /* 開いたとき・条件が変わったときは最初の 1 回を自動で引く */
+  /* 起動時に配布元の設定状況（CurseForge のキー有無）を確認 */
+  useEffect(() => {
+    if (!open) return;
+    const ctrl = new AbortController();
+    fetchStatus(ctrl.signal)
+      .then(setStatus)
+      .catch(() => setStatus(null));
+    return () => ctrl.abort();
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     seenRef.current = [];
@@ -328,24 +351,22 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
                 ✕ {ja ? "条件クリア" : "Clear"}
               </button>
             )}
-            <div style={{ flex: 1 }} />
-            <div style={{ display: "flex", gap: 4 }}>
-              {(["modrinth", "curseforge"] as ApiProvider[]).map((p) => {
-                const meta = PROVIDER_META[p];
-                const on = provider === p;
-                return (
-                  <button
-                    key={p}
-                    className="mc-btn mc-btn-sm"
-                    onClick={() => setProvider(p)}
-                    aria-pressed={on}
-                    style={on ? { background: meta.color, borderColor: meta.color, color: "#0b0d12" } : { color: "var(--mc-muted)" }}
-                  >
-                    {meta.label}
-                  </button>
-                );
-              })}
-            </div>
+          </div>
+
+          {/* 配布元の選択（スマホでもはみ出さないよう独立した行に置く） */}
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>{ja ? "検索する配布元:" : "Source:"}</span>
+            <ProviderToggle
+              value={provider}
+              onChange={(next) => {
+                setProvider(next);
+                setError(null);
+                setWarnings([]);
+              }}
+              curseforgeReady={status?.curseforge.configured}
+              size="sm"
+              ja={ja}
+            />
           </div>
 
           {/* まわす */}
@@ -402,6 +423,25 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
               {error}
             </div>
           )}
+
+          {/* 両方検索で片方だけ落ちたとき（結果自体は出ている） */}
+          {!loading && !error && warnings.length > 0 && (
+            <div
+              className="mc-panel"
+              style={{ padding: "6px 10px", borderColor: "rgba(242,201,76,.45)", color: "#ffd98e", fontSize: 11.5, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+            >
+              <span>{ja ? "一部の配布元から取得できませんでした:" : "Some sources failed:"}</span>
+              {warnings.map((w) => (
+                <span key={w.provider} style={{ fontWeight: 700 }}>
+                  {PROVIDER_META[w.provider].label}
+                </span>
+              ))}
+              {warnings.some((w) => w.provider === "curseforge") &&
+                status &&
+                !status.curseforge.configured &&
+                (ja ? "（CurseForge は API キー未設定）" : "(CurseForge has no API key)")}
+            </div>
+          )}
         </div>
 
         {/* 結果 */}
@@ -446,7 +486,11 @@ export function RandomMods({ open, onClose, onSave, existing, packName, packVers
                         <div className="font-pixel" style={{ fontSize: 13, lineHeight: 1.3, wordBreak: "break-word" }}>
                           {hit.title}
                         </div>
-                        <div style={{ fontSize: 10.5, color: "var(--mc-dim)", marginTop: 2 }}>↓ {formatDownloads(hit.downloads)}</div>
+                        <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 2 }}>
+                          <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>↓ {formatDownloads(hit.downloads)}</span>
+                          {/* 両方検索だと配布元が混ざるので、どちら由来かを出す */}
+                          <ProviderBadge provider={hit.provider} size="sm" />
+                        </div>
                       </div>
                     </div>
                     <p className="random-card-desc">{hit.description || "—"}</p>

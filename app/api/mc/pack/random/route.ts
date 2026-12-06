@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { ApiError, isProvider, searchProvider } from "@/lib/api/provider";
+import { ApiError, searchProvider } from "@/lib/api/provider";
+import {
+  dedupeHits,
+  expandProviders,
+  isProviderChoice,
+  type ProviderChoice,
+} from "@/lib/api/providers";
 import {
   PACK_THEMES,
   RANDOM_VOCAB,
@@ -51,13 +57,15 @@ function vocabFor(theme: PackTheme): string[] {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const provider = url.searchParams.get("provider") ?? "modrinth";
-  if (!isProvider(provider)) {
+  const rawProvider = url.searchParams.get("provider") ?? "modrinth";
+  if (!isProviderChoice(rawProvider)) {
     return NextResponse.json(
-      { error: "provider は modrinth か curseforge を指定してください。" },
+      { error: "provider は modrinth / curseforge / both を指定してください。" },
       { status: 400 }
     );
   }
+  const provider: ProviderChoice = rawProvider;
+  const providers: ApiProvider[] = expandProviders(provider);
 
   const rawTheme = url.searchParams.get("theme") ?? "misc";
   const theme: PackTheme = isTheme(rawTheme) ? rawTheme : "misc";
@@ -81,32 +89,45 @@ export async function GET(request: Request) {
 
   try {
     /* Modrinth はテーマに該当するカテゴリ facet も付ける（magic など） */
-    const apiCategory =
-      provider === "modrinth" && (PACK_THEMES as string[]).includes(theme) && theme !== "modern"
+    const categoryFor = (p: ApiProvider): string | undefined =>
+      p === "modrinth" && (PACK_THEMES as string[]).includes(theme) && theme !== "modern"
         ? theme
         : undefined;
 
-    const results = await Promise.allSettled(
-      terms.map((term) =>
-        searchProvider({
-          q: term,
-          provider: provider as ApiProvider,
-          loader: loader === "any" ? undefined : loader,
-          version: version === "any" ? undefined : version,
-          category: apiCategory,
-          sort: "downloads",
-          offset: 0,
-          limit: 12,
-        })
-      )
-    );
+    /* 両方のときは語数を半分にして、上流APIへの負荷と待ち時間を抑える */
+    const perProviderTerms = providers.length > 1 ? Math.max(1, Math.ceil(terms.length / 2)) : terms.length;
+    const used = terms.slice(0, perProviderTerms);
+
+    const tasks: { provider: ApiProvider; promise: Promise<import("@/lib/api/types").ApiSearchResult> }[] = [];
+    for (const p of providers) {
+      for (const term of used) {
+        tasks.push({
+          provider: p,
+          promise: searchProvider({
+            q: term,
+            provider: p,
+            loader: loader === "any" ? undefined : loader,
+            version: version === "any" ? undefined : version,
+            category: categoryFor(p),
+            sort: "downloads",
+            offset: 0,
+            limit: 12,
+          }),
+        });
+      }
+    }
+
+    const results = await Promise.allSettled(tasks.map((t) => t.promise));
 
     const picks: Pick[] = [];
+    const failedByProvider = new Map<ApiProvider, number>();
     let failed = 0;
     let firstError: unknown = null;
-    for (const r of results) {
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i];
       if (r.status === "rejected") {
         failed++;
+        failedByProvider.set(tasks[i].provider, (failedByProvider.get(tasks[i].provider) ?? 0) + 1);
         firstError ??= r.reason;
         continue;
       }
@@ -116,12 +137,24 @@ export async function GET(request: Request) {
     }
     if (failed === results.length) throw firstError ?? new Error("all searches failed");
 
-    /* 同じMODの重複を除き、既出は後回し */
-    const bySlug = new Map<string, Pick>();
-    for (const p of picks) {
-      if (!bySlug.has(p.hit.slug)) bySlug.set(p.hit.slug, p);
-    }
-    const all = [...bySlug.values()];
+    const warnings = providers
+      .filter((p) => (failedByProvider.get(p) ?? 0) > 0)
+      .map((p) => {
+        const all = tasks.filter((t) => t.provider === p).length;
+        return {
+          provider: p,
+          message:
+            failedByProvider.get(p) === all
+              ? "この配布元からは今回取得できませんでした"
+              : "この配布元の一部の検索が失敗しました",
+        };
+      });
+
+    /* 同じMODの重複を除き（両方に載っている MOD も 1 件に）、既出は後回し */
+    const all: Pick[] = dedupeHits(picks.map((p) => p.hit)).map((hit) => ({
+      hit,
+      tags: hit.categories,
+    }));
     const fresh = all.filter((p) => !exclude.has(p.hit.slug.toLowerCase()));
     const pool = fresh.length >= Math.min(size, 4) ? fresh : all;
 
@@ -156,9 +189,10 @@ export async function GET(request: Request) {
         provider,
         loader,
         version,
-        terms,
+        terms: used,
         hits: chosen.map((p) => p.hit),
         fitCount: chosen.filter((p) => fits(p.hit)).length,
+        warnings,
       },
       { headers: { "Cache-Control": "no-store" } }
     );

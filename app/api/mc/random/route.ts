@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { ApiError, isProvider, searchProvider } from "@/lib/api/provider";
+import { ApiError, searchProvider } from "@/lib/api/provider";
+import {
+  dedupeHits,
+  expandProviders,
+  isProviderChoice,
+  type ProviderChoice,
+} from "@/lib/api/providers";
 import {
   MODRINTH_CATEGORY,
   PACK_THEMES,
@@ -46,13 +52,15 @@ function tagsOf(hit: ApiSearchHit): string[] {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const provider = url.searchParams.get("provider") ?? "modrinth";
-  if (!isProvider(provider)) {
+  const rawProvider = url.searchParams.get("provider") ?? "modrinth";
+  if (!isProviderChoice(rawProvider)) {
     return NextResponse.json(
-      { error: "provider は modrinth か curseforge を指定してください。" },
+      { error: "provider は modrinth / curseforge / both を指定してください。" },
       { status: 400 }
     );
   }
+  const provider: ProviderChoice = rawProvider;
+  const providers: ApiProvider[] = expandProviders(provider);
 
   const rawCat = url.searchParams.get("category") ?? "any";
   /* theme= で「現代」「和風」なども受け付ける（category と同じ枠で扱う） */
@@ -97,34 +105,48 @@ export async function GET(request: Request) {
     /* Modrinth はカテゴリ facet が効くので、条件を API 側でも絞る
        （CurseForge は categoryId の数値で同じことをしている）。
        対応表に無いカテゴリは API では絞らず、タグ判定だけに任せる。 */
-    const apiCategory =
-      theme || category === "any"
-        ? undefined
-        : provider === "modrinth"
-          ? MODRINTH_CATEGORY[category]
-          : category;
+    /* カテゴリの絞り方は配布元で違う（Modrinth は名前、CurseForge は数値ID） */
+    const categoryFor = (p: ApiProvider): string | undefined => {
+      if (theme || category === "any") return undefined;
+      return p === "modrinth" ? MODRINTH_CATEGORY[category] : category;
+    };
 
-    const results = await Promise.allSettled(
-      terms.map(({ term }) =>
-        searchProvider({
-          q: term,
-          provider: provider as ApiProvider,
-          loader: loader === "any" ? undefined : loader,
-          version: version === "any" ? undefined : version,
-          category: apiCategory,
-          sort: "downloads",
-          offset: 0,
-          limit: 10,
-        })
-      )
-    );
+    /* 配布元 × 検索語 の組み合わせを全部投げる。
+       両方（both）のときは語ごとに 2 リクエストになるので、語数を半分にして
+       上流APIへの負荷と待ち時間を抑える。 */
+    const perProviderTerms = providers.length > 1 ? Math.max(1, Math.ceil(terms.length / 2)) : terms.length;
+    const used = terms.slice(0, perProviderTerms);
+
+    const tasks: { provider: ApiProvider; promise: Promise<import("@/lib/api/types").ApiSearchResult> }[] = [];
+    for (const p of providers) {
+      for (const { term } of used) {
+        tasks.push({
+          provider: p,
+          promise: searchProvider({
+            q: term,
+            provider: p,
+            loader: loader === "any" ? undefined : loader,
+            version: version === "any" ? undefined : version,
+            category: categoryFor(p),
+            sort: "downloads",
+            offset: 0,
+            limit: 10,
+          }),
+        });
+      }
+    }
+
+    const results = await Promise.allSettled(tasks.map((t) => t.promise));
 
     const candidates: Candidate[] = [];
+    const failedByProvider = new Map<ApiProvider, number>();
     let failed = 0;
     let firstError: unknown = null;
-    for (const r of results) {
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i];
       if (r.status === "rejected") {
         failed++;
+        failedByProvider.set(tasks[i].provider, (failedByProvider.get(tasks[i].provider) ?? 0) + 1);
         firstError ??= r.reason;
         continue;
       }
@@ -136,12 +158,25 @@ export async function GET(request: Request) {
     /* 全部失敗 = ネットワークや上流APIの不調。空リストで誤魔化さずエラーを返す */
     if (failed === results.length) throw firstError ?? new Error("all searches failed");
 
-    /* 同じ MOD の重複を除く */
-    const bySlug = new Map<string, Candidate>();
-    for (const c of candidates) {
-      if (!bySlug.has(c.hit.slug)) bySlug.set(c.hit.slug, c);
-    }
-    let unique = [...bySlug.values()];
+    /* 一部の配布元だけ落ちていたら、その旨を警告として返す（結果は出す） */
+    const warnings = providers
+      .filter((p) => (failedByProvider.get(p) ?? 0) > 0)
+      .map((p) => {
+        const all = tasks.filter((t) => t.provider === p).length;
+        return {
+          provider: p,
+          message:
+            failedByProvider.get(p) === all
+              ? "この配布元からは今回取得できませんでした"
+              : "この配布元の一部の検索が失敗しました",
+        };
+      });
+
+    /* 同じ MOD の重複を除く（両方に載っている MOD も 1 件にまとめる） */
+    let unique = dedupeHits(candidates.map((c) => c.hit)).map((hit) => ({
+      hit,
+      categories: detectCategories(tagsOf(hit)),
+    }));
 
     /* 条件一致だけに寄せる（条件が付いているときのみ） */
     const strict =
@@ -164,9 +199,10 @@ export async function GET(request: Request) {
         hits: picked.map((c) => c.hit),
         category: theme ?? category,
         provider,
-        terms: terms.map((t) => t.term),
+        terms: used.map((t) => t.term),
         poolSize: finalPool.length,
         exhausted: fresh.length === 0 && unique.length > 0,
+        warnings,
       },
       { headers: { "Cache-Control": "no-store" } }
     );

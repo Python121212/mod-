@@ -6,7 +6,9 @@ import {
   ClientApiError,
   fetchModDetail,
   fetchStatus,
+  fetchSuggest,
   searchMods,
+  type ProviderChoice,
   type ProviderStatus,
 } from "@/lib/api/client";
 import type {
@@ -31,6 +33,7 @@ import { PixelIcon } from "../PixelIcon";
 import { useI18n } from "@/lib/i18n";
 import { LOADERS, MOD_CATEGORIES } from "@/lib/types";
 import { ProviderBadge, PROVIDER_META } from "./ProviderBadge";
+import { ProviderToggle, providerChoiceLabel } from "./ProviderToggle";
 import { DepTree, type DepNode } from "./DepTree";
 
 const LOADER_OPTIONS = [
@@ -60,7 +63,7 @@ type Props = {
 
 export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }: Props) {
   const { t, locale } = useI18n();
-  const [provider, setProvider] = useState<ApiProvider>("modrinth");
+  const [provider, setProvider] = useState<ProviderChoice>("both");
   const [q, setQ] = useState("");
   const [loader, setLoader] = useState("any");
   const [version, setVersion] = useState("any");
@@ -68,6 +71,8 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
   const [result, setResult] = useState<ApiSearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
+  /** 両方検索で片方だけ失敗したときの通知 */
+  const [warnings, setWarnings] = useState<{ provider: ApiProvider; message: string }[]>([]);
   const [status, setStatus] = useState<ProviderStatus | null>(null);
   const [selected, setSelected] = useState<ApiSearchHit | null>(null);
   const [detail, setDetail] = useState<ApiModDetail | null>(null);
@@ -150,12 +155,8 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
       return;
     }
     const ctrl = new AbortController();
-    fetch(
-      `/api/mc/suggest?provider=${provider}&q=${encodeURIComponent(debouncedQ.trim())}`,
-      { signal: ctrl.signal }
-    )
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((d: { items: typeof suggestions }) => setSuggestions(d.items ?? []))
+    fetchSuggest({ q: debouncedQ.trim(), provider, signal: ctrl.signal })
+      .then(setSuggestions)
       .catch(() => {
         /* 補完は失敗しても無視 */
       });
@@ -176,7 +177,8 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
           loader,
           version,
           sort,
-          offset: opts.offset ?? 0,
+          /* 両方検索は配布元をまたぐためページングしない（1ページ目のみ） */
+          offset: provider === "both" ? 0 : opts.offset ?? 0,
           limit: 20,
           signal: ctrl.signal,
         });
@@ -185,10 +187,12 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
             ? { ...res, hits: [...prev.hits, ...res.hits] }
             : res
         );
+        setWarnings(res.warnings ?? []);
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
         const e = err as ClientApiError;
         setError({ message: e.message ?? "検索に失敗しました", code: e.code });
+        setWarnings([]);
         if (!opts.append) setResult(null);
       } finally {
         setLoading(false);
@@ -329,32 +333,18 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
             </p>
           </div>
 
-          <div style={{ display: "flex", gap: 4 }}>
-            {(["modrinth", "curseforge"] as ApiProvider[]).map((p) => {
-              const meta = PROVIDER_META[p];
-              const on = provider === p;
-              return (
-                <button
-                  key={p}
-                  className="mc-btn mc-btn-sm"
-                  onClick={() => {
-                    setProvider(p);
-                    setResult(null);
-                    setError(null);
-                  }}
-                  aria-pressed={on}
-                  style={
-                    on
-                      ? { background: meta.color, borderColor: meta.color, color: "#0b0d12" }
-                      : { color: "var(--mc-muted)" }
-                  }
-                  title={meta.label}
-                >
-                  {meta.label}
-                </button>
-              );
-            })}
-          </div>
+          <ProviderToggle
+            value={provider}
+            onChange={(next) => {
+              setProvider(next);
+              setResult(null);
+              setError(null);
+              setWarnings([]);
+            }}
+            curseforgeReady={status?.curseforge.configured}
+            size="sm"
+            ja={locale === "ja"}
+          />
 
           <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onClose} aria-label={t("common.close")}>
             ✕
@@ -634,6 +624,36 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
             </Banner>
           )}
 
+          {/* 両方検索で片方だけ落ちたときの控えめな通知（結果自体は出ている） */}
+          {!loading && warnings.length > 0 && !error && (
+            <div
+              style={{
+                fontSize: 11,
+                color: "#ffd98e",
+                background: "rgba(242,201,76,.08)",
+                border: "1px solid rgba(242,201,76,.3)",
+                padding: "5px 9px",
+                display: "flex",
+                gap: 8,
+                flexWrap: "wrap",
+                alignItems: "center",
+              }}
+            >
+              <span>{locale === "ja" ? "一部の配布元から取得できませんでした:" : "Some sources failed:"}</span>
+              {warnings.map((w) => (
+                <span key={w.provider} style={{ fontWeight: 700 }}>
+                  {PROVIDER_META[w.provider].label}
+                </span>
+              ))}
+              {warnings.some((w) => w.provider === "curseforge") &&
+                status &&
+                !status.curseforge.configured &&
+                (locale === "ja"
+                  ? "（CurseForge は API キー未設定のため常に失敗します）"
+                  : "(CurseForge has no API key set)")}
+            </div>
+          )}
+
           {error && (
             <Banner tone={error.code === "missing_api_key" ? "warn" : "error"}>
               {error.code === "internal_error" && locale === "en"
@@ -704,7 +724,9 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "var(--mc-dim)" }}>
-              <ProviderBadge provider={provider} />
+              <span style={{ fontWeight: 700, color: "var(--mc-muted)" }}>
+                {providerChoiceLabel(provider, locale === "ja")}
+              </span>
               {result ? (
                 <span>
                   {locale === "ja"

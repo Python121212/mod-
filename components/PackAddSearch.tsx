@@ -5,7 +5,9 @@ import {
   ClientApiError,
   fetchModDetail,
   searchMods,
+  type ProviderChoice,
   type ProviderStatus,
+  type ProviderWarning,
   fetchStatus,
 } from "@/lib/api/client";
 import type { ApiModDetail, ApiProvider, ApiSearchHit, ApiSearchResult } from "@/lib/api/types";
@@ -26,6 +28,7 @@ import { guessPackSide, AUTO_SIDE_LABEL, type SideGuess } from "@/lib/autoSide";
 import { hexToRgba } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
 import { ProviderBadge, PROVIDER_META } from "./curseforge/ProviderBadge";
+import { ProviderToggle } from "./curseforge/ProviderToggle";
 
 const SIDE_COLOR: Record<PackSide, string> = {
   client: "#4aa5e8",
@@ -79,7 +82,7 @@ export function PackAddSearch({
   packLoader = "",
   packName = "",
 }: Props) {
-  const [provider, setProvider] = useState<ApiProvider>("modrinth");
+  const [provider, setProvider] = useState<ProviderChoice>("both");
   const [q, setQ] = useState("");
   const [loader, setLoader] = useState("any");
   const [version, setVersion] = useState("any");
@@ -102,6 +105,8 @@ export function PackAddSearch({
   const [randomHits, setRandomHits] = useState<ApiSearchHit[]>([]);
   const [randomLoading, setRandomLoading] = useState(false);
   const [randomError, setRandomError] = useState<string | null>(null);
+  /** 両方検索で片方だけ失敗したときの通知（検索・ランダム共通） */
+  const [warnings, setWarnings] = useState<ProviderWarning[]>([]);
   /** ランダム探索で既に出した slug（次の抽選で避ける） */
   const randomSeenRef = useRef<string[]>([]);
   const [suggestions, setSuggestions] = useState<
@@ -173,12 +178,14 @@ export function PackAddSearch({
           signal: ctrl.signal,
         });
         setResult(res);
+        setWarnings(res.warnings ?? []);
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
         setError({
           message: (err as ClientApiError).message ?? "検索に失敗しました",
           code: (err as ClientApiError).code,
         });
+        setWarnings([]);
         setResult(null);
       } finally {
         setLoading(false);
@@ -344,6 +351,7 @@ export function PackAddSearch({
     if (randomLoading) return;
     setRandomLoading(true);
     setRandomError(null);
+    setWarnings([]);
     const useCat = cat ?? randomCat;
     try {
       const res = await fetchRandomMods({
@@ -359,8 +367,10 @@ export function PackAddSearch({
         ...res.hits.map((h) => h.slug.toLowerCase()),
       ].slice(-60);
       setRandomHits(res.hits);
+      setWarnings(res.warnings ?? []);
     } catch (err) {
       setRandomError((err as ClientApiError).message ?? "ランダム取得に失敗しました");
+      setWarnings([]);
     } finally {
       setRandomLoading(false);
     }
@@ -449,31 +459,17 @@ export function PackAddSearch({
             </p>
           </div>
 
-          <div style={{ display: "flex", gap: 4 }}>
-            {(["modrinth", "curseforge"] as ApiProvider[]).map((p) => {
-              const meta = PROVIDER_META[p];
-              const on = provider === p;
-              return (
-                <button
-                  key={p}
-                  className="mc-btn mc-btn-sm"
-                  onClick={() => {
-                    setProvider(p);
-                    setResult(null);
-                    setError(null);
-                  }}
-                  aria-pressed={on}
-                  style={
-                    on
-                      ? { background: meta.color, borderColor: meta.color, color: "#0b0d12" }
-                      : { color: "var(--mc-muted)" }
-                  }
-                >
-                  {meta.label}
-                </button>
-              );
-            })}
-          </div>
+          <ProviderToggle
+            value={provider}
+            onChange={(next) => {
+              setProvider(next);
+              setResult(null);
+              setError(null);
+              setWarnings([]);
+            }}
+            curseforgeReady={status?.curseforge.configured}
+            size="sm"
+          />
 
           <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onClose} aria-label="閉じる">
             ✕
@@ -913,6 +909,32 @@ export function PackAddSearch({
               }}
             >
               CurseForge のキーが未設定のため検索できません。Modrinth はそのまま使えます。
+            </div>
+          )}
+          {/* 両方検索で片方だけ落ちたとき（結果自体は出ている） */}
+          {warnings.length > 0 && !loading && !randomLoading && (
+            <div
+              style={{
+                fontSize: 11,
+                color: "#ffd98e",
+                background: "rgba(242,201,76,.08)",
+                border: "1px solid rgba(242,201,76,.3)",
+                padding: "5px 9px",
+                display: "flex",
+                gap: 6,
+                flexWrap: "wrap",
+                alignItems: "center",
+              }}
+            >
+              <span>一部の配布元から取得できませんでした:</span>
+              {warnings.map((w) => (
+                <span key={w.provider} style={{ fontWeight: 700 }}>
+                  {PROVIDER_META[w.provider].label}
+                </span>
+              ))}
+              {warnings.some((w) => w.provider === "curseforge") && status && !cfReady && (
+                <span>（CurseForge は API キー未設定のため失敗します）</span>
+              )}
             </div>
           )}
           {error && (
