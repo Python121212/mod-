@@ -531,3 +531,19 @@ textarea {
   background: rgba(255, 255, 255, 0.08);
   color: var(--mc-dim);
 }
+
+/* ダウンロード画面のインライン select */
+.mc-select-inline {
+  width: 100%;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--mc-text);
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--mc-line);
+  border-radius: 3px;
+}
+.mc-select-inline:focus {
+  outline: none;
+  border-color: var(--mc-accent);
+}

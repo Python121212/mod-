@@ -18,6 +18,8 @@ type Props = {
   /** パックに追加（パックが無いときは undefined） */
   packs?: { id: string; name: string }[];
   onAddToPack?: (packId: string, side: "client" | "both" | "server") => void;
+  /** jar をダウンロード（未指定ならボタン非表示） */
+  onDownload?: (mod: ModEntry) => void;
 };
 
 function Section({
@@ -92,6 +94,7 @@ export function ModDetail({
   onToggleFavorite,
   packs,
   onAddToPack,
+  onDownload,
 }: Props) {
   const [showPackPicker, setShowPackPicker] = useState(false);
   useEffect(() => {
@@ -550,6 +553,11 @@ export function ModDetail({
             </div>
           )}
           <div style={{ flex: 1 }} />
+          {onDownload && (
+            <button className="mc-btn" onClick={() => onDownload(mod)} title="jar ファイルを保存">
+              ⬇ jar
+            </button>
+          )}
           <button className="mc-btn mc-btn-gold" onClick={() => onEdit(mod)}>
             編集
           </button>

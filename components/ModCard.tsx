@@ -23,6 +23,7 @@ type Props = {
   onOpen: (id: string) => void;
   onToggleInstalled: (id: string) => void;
   onToggleFavorite: (id: string) => void;
+  onDownload?: (mod: ModEntry) => void;
   query?: string;
 };
 
@@ -48,7 +49,14 @@ function highlight(text: string, q?: string) {
   );
 }
 
-export function ModCard({ mod, onOpen, onToggleInstalled, onToggleFavorite, query }: Props) {
+export function ModCard({
+  mod,
+  onOpen,
+  onToggleInstalled,
+  onToggleFavorite,
+  onDownload,
+  query,
+}: Props) {
   const cat = categoryMeta(mod.category);
   return (
     <article
@@ -192,6 +200,20 @@ export function ModCard({ mod, onOpen, onToggleInstalled, onToggleFavorite, quer
         </div>
 
         <div style={{ display: "flex", gap: 4 }}>
+          {onDownload && (
+            <button
+              className="mc-btn mc-btn-sm"
+              title="jar をダウンロード"
+              aria-label={`${mod.name} の jar をダウンロード`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDownload(mod);
+              }}
+              style={{ fontSize: 11 }}
+            >
+              ⬇
+            </button>
+          )}
           <button
             className={`mc-btn mc-btn-sm ${mod.installed ? "" : "mc-btn-primary"}`}
             onClick={(e) => {

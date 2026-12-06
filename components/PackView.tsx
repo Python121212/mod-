@@ -13,6 +13,7 @@ import {
 import { hexToRgba, uid } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
 import { PackAddSearch } from "./PackAddSearch";
+import { PackDownload } from "./PackDownload";
 
 const SIDE_COLOR: Record<PackSide, string> = {
   client: "#4aa5e8",
@@ -53,6 +54,7 @@ export function PackView({
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showDownload, setShowDownload] = useState(false);
   const [editMeta, setEditMeta] = useState(false);
 
   const modMap = useMemo(() => new Map(mods.map((m) => [m.id, m])), [mods]);
@@ -297,6 +299,15 @@ export function PackView({
           </div>
 
           <button
+            className="mc-btn mc-btn-sm mc-btn-gold"
+            onClick={() => setShowDownload(true)}
+            title="このパックのMODをZIPでまとめて保存"
+            disabled={packMods.length === 0}
+          >
+            ⬇ ZIP
+          </button>
+
+          <button
             className="mc-btn mc-btn-sm mc-btn-primary"
             onClick={() => setShowSearch(true)}
             title="Modrinth / CurseForge を検索して直接追加"
@@ -478,6 +489,14 @@ export function PackView({
             existingModIds={mods.map((m) => m.modId)}
             packModIds={packMods.map((x) => x.mod.modId)}
             defaultSide="both"
+          />
+        )}
+
+        {showDownload && (
+          <PackDownload
+            pack={pack}
+            mods={packMods.map((x) => ({ mod: x.mod, pm: x.pm }))}
+            onClose={() => setShowDownload(false)}
           />
         )}
 

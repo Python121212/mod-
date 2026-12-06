@@ -17,6 +17,7 @@ import { CATEGORY_ICONS, ITEM_ART } from "@/lib/pixelarts";
 import { PixelIcon } from "./PixelIcon";
 import { ModCard } from "./ModCard";
 import { ModDetail } from "./ModDetail";
+import { DownloadMod } from "./DownloadMod";
 import { ModEditor } from "./ModEditor";
 import { CategoryChip, LoaderChip } from "./Chips";
 import { ModSearch } from "./curseforge/ModSearch";
@@ -61,6 +62,7 @@ export function AppShell() {
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [importText, setImportText] = useState("");
   const [toast, setToast] = useState("");
+  const [downloadMod, setDownloadMod] = useState<ModEntry | null>(null);
   /** 一覧の検索語を API 検索へ引き継ぐ */
   const [apiSeedQuery, setApiSeedQuery] = useState("");
   /** 表示中のタブ */
@@ -365,6 +367,7 @@ export function AppShell() {
                   onOpen={(id) => setDetail(data.mods.find((x) => x.id === id) ?? null)}
                   onToggleInstalled={store.toggleInstalled}
                   onToggleFavorite={store.toggleFavorite}
+                  onDownload={setDownloadMod}
                 />
               ))}
             </div>
@@ -374,6 +377,7 @@ export function AppShell() {
               onOpen={(mod) => setDetail(mod)}
               onToggleInstalled={store.toggleInstalled}
               onToggleFavorite={store.toggleFavorite}
+              onDownload={setDownloadMod}
             />
           )}
             </>
@@ -447,6 +451,13 @@ export function AppShell() {
         }}
         onToggleInstalled={store.toggleInstalled}
         onToggleFavorite={store.toggleFavorite}
+        onDownload={setDownloadMod}
+      />
+
+      <DownloadMod
+        mod={downloadMod}
+        onClose={() => setDownloadMod(null)}
+        onDone={(msg) => showToast(msg)}
       />
 
       <ModEditor
@@ -1087,11 +1098,13 @@ function ModTable({
   onOpen,
   onToggleInstalled,
   onToggleFavorite,
+  onDownload,
 }: {
   mods: ModEntry[];
   onOpen: (m: ModEntry) => void;
   onToggleInstalled: (id: string) => void;
   onToggleFavorite: (id: string) => void;
+  onDownload?: (m: ModEntry) => void;
 }) {
   return (
     <div className="mc-panel" style={{ overflow: "hidden" }}>
@@ -1192,6 +1205,20 @@ function ModTable({
                   </button>
                 </td>
                 <td style={{ padding: "8px 10px", textAlign: "right" }}>
+                  {onDownload && (
+                    <button
+                      className="mc-btn mc-btn-ghost mc-btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDownload(m);
+                      }}
+                      aria-label={`${m.name} の jar をダウンロード`}
+                      title="jar をダウンロード"
+                      style={{ marginRight: 4 }}
+                    >
+                      ⬇
+                    </button>
+                  )}
                   <button
                     className="mc-btn mc-btn-ghost mc-btn-sm"
                     onClick={(e) => {
