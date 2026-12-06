@@ -114,65 +114,69 @@ export async function POST(request: Request) {
     return { item: it, name };
   });
 
+  /* 結果（jar の取得結果は README 生成時に参照する） */
+  const done: { title: string; file: string; bytes: number; item: Item }[] = [];
+  const failed: { item: Item; title: string; reason: string }[] = [];
+
   /* jar エントリは「実ファイル名が決まってから」ヘッダーを書けるよう name を関数で渡す */
   const entries = planned.map(({ item, name }) => {
     const state = { fileName: name, resolvedTitle: item.title ?? item.id };
-    return {
-      state,
-      entry: {
-        name: () => `mods/${state.fileName}`,
-        open: async () => {
-          const resolved =
-            item.provider === "curseforge"
-              ? await resolveCurseforgeFile({
-                  id: item.id,
-                  fileId: item.version,
-                  gameVersion: mcVersion,
-                  loader,
-                })
-              : await resolveModrinthFile({
-                  id: item.id,
-                  versionId: item.version,
-                  gameVersion: mcVersion,
-                  loader,
-                });
-          state.resolvedTitle = resolved.title || item.title || item.id;
-          /* 実際の jar 名を使う（拡張子が無ければ .jar を付ける） */
-          const real = safeFileName(resolved.fileName, name);
-          state.fileName = /\.jar$/i.test(real) ? real : `${real}.jar`;
-          /* 同名衝突は事前採番のサフィックスを維持して回避 */
-          if (usedNames.has(`real:${state.fileName.toLowerCase()}`) && state.fileName !== name) {
-            state.fileName = name;
-          }
-          usedNames.add(`real:${state.fileName.toLowerCase()}`);
 
-          const { res } = await openResolvedFile(resolved);
-          if (!res.body) throw new Error("応答が空でした");
-          let bytes = 0;
-          return res.body.pipeThrough(
-            new TransformStream<Uint8Array, Uint8Array>({
-              transform(chunk, controller) {
-                bytes += chunk.length;
-                controller.enqueue(chunk);
-              },
-              flush() {
-                done.push({
-                  title: state.resolvedTitle,
-                  file: state.fileName,
-                  bytes,
-                  item,
-                });
-              },
-            })
-          );
-        },
-      },
+    const open = async (): Promise<ReadableStream<Uint8Array>> => {
+      try {
+        const resolved =
+          item.provider === "curseforge"
+            ? await resolveCurseforgeFile({
+                id: item.id,
+                fileId: item.version,
+                gameVersion: mcVersion,
+                loader,
+              })
+            : await resolveModrinthFile({
+                id: item.id,
+                versionId: item.version,
+                gameVersion: mcVersion,
+                loader,
+              });
+        state.resolvedTitle = resolved.title || item.title || item.id;
+
+        /* 実際の jar 名を使う（拡張子が無ければ .jar を付ける） */
+        const real = safeFileName(resolved.fileName, name);
+        let candidate = /\.jar$/i.test(real) ? real : `${real}.jar`;
+        const key = `real:${candidate.toLowerCase()}`;
+        if (usedNames.has(key) && candidate !== name) candidate = name;
+        usedNames.add(`real:${candidate.toLowerCase()}`);
+        state.fileName = candidate;
+
+        const { res } = await openResolvedFile(resolved);
+        if (!res.body) throw new Error("応答が空でした");
+
+        let bytes = 0;
+        return res.body.pipeThrough(
+          new TransformStream<Uint8Array, Uint8Array>({
+            transform(chunk, controller) {
+              bytes += chunk.length;
+              controller.enqueue(chunk);
+            },
+            flush() {
+              done.push({ title: state.resolvedTitle, file: state.fileName, bytes, item });
+            },
+          })
+        );
+      } catch (err) {
+        if (!failed.some((f) => f.item === item)) {
+          failed.push({
+            item,
+            title: state.resolvedTitle,
+            reason: err instanceof Error ? err.message : "取得に失敗しました",
+          });
+        }
+        throw err;
+      }
     };
-  });
 
-  /* 結果 */
-  const done: { title: string; file: string; bytes: number; item: Item }[] = [];
-  const failed: { title: string; reason: string }[] = [];
+    return { entry: { name: () => `mods/${state.fileName}`, open } };
+  });
 
   /* メタ情報は最後に置く（jar の結果が揃ってから README を作る） */
   const metaEntries = [
@@ -262,7 +266,7 @@ function buildReadme(opts: {
   mcVersion: string;
   loader: string;
   done: { title: string; file: string; bytes: number; item: Item }[];
-  failed: { title: string; reason: string }[];
+  failed: { item: Item; title: string; reason: string }[];
   skippedBySide: Item[];
   targets: Item[];
 }): string[] {
