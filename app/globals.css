@@ -350,6 +350,9 @@ textarea {
   .filter-tools {
     justify-content: stretch;
   }
+  .mc-searchbar {
+    flex: 1 1 100%;
+  }
 }
 
 @media (max-width: 900px) {
@@ -365,4 +368,97 @@ textarea {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+
+/* ---------- 検索モーダル（MODを検索して取り込む） ---------- */
+.search-split {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.search-results {
+  flex: 1 1 46%;
+  border-right: 1px solid var(--mc-line);
+}
+.search-detail {
+  flex: 1 1 54%;
+}
+.mc-result-row:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: var(--mc-line) !important;
+}
+
+/* 入力補完 */
+.mc-suggest {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+@media (max-width: 820px) {
+  /* モバイルでは検索結果と詳細を縦積みに */
+  .search-split {
+    flex-direction: column;
+  }
+  .search-results {
+    flex: 1 1 auto;
+    border-right: none;
+    border-bottom: 1px solid var(--mc-line);
+    max-height: 46%;
+  }
+  .search-detail {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- 検索バー（一覧画面） ---------- */
+.mc-searchbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.mc-searchbar > .mc-searchbar-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 13px;
+  color: var(--mc-dim);
+  pointer-events: none;
+}
+.mc-searchbar > input {
+  padding-left: 30px;
+  padding-right: 30px;
+}
+.mc-searchbar > .mc-searchbar-clear {
+  position: absolute;
+  right: 5px;
+  background: none;
+  border: none;
+  color: var(--mc-dim);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 4px 6px;
+  line-height: 1;
+  border-radius: 3px;
+}
+.mc-searchbar > .mc-searchbar-clear:hover {
+  color: var(--mc-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* 絞り込みチップの行間を詰める */
+.mc-filter-group {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* 一覧の空状態 */
+.mc-empty {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 40px 20px;
+  text-align: center;
 }

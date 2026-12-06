@@ -57,6 +57,8 @@ export function AppShell() {
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [importText, setImportText] = useState("");
   const [toast, setToast] = useState("");
+  /** 一覧の検索語を API 検索へ引き継ぐ */
+  const [apiSeedQuery, setApiSeedQuery] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   /* 詳細は常に最新データを参照 */
@@ -189,7 +191,10 @@ export function AppShell() {
       <Header
         saveState={saveState}
         onNew={openNew}
-        onApiSearch={() => setShowApi(true)}
+        onApiSearch={() => {
+          setApiSeedQuery("");
+          setShowApi(true);
+        }}
         providerStatus={providerStatus}
       />
 
@@ -259,16 +264,29 @@ export function AppShell() {
           ) : filtered.length === 0 ? (
             <div
               className="mc-panel"
-              style={{ padding: 32, textAlign: "center", color: "var(--mc-muted)" }}
+              style={{ padding: 32, textAlign: "center", color: "var(--mc-muted)", display: "grid", gap: 4, justifyItems: "center" }}
             >
               <PixelIcon art="cobblestone" size={48} />
               <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>条件に合う MOD が見つかりません</p>
               <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "var(--mc-dim)" }}>
                 検索語を短くするか、フィルタを解除してみてください。
               </p>
-              <button className="mc-btn" onClick={() => setFilters(DEFAULT_FILTERS)}>
-                フィルタを解除
-              </button>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+                <button className="mc-btn mc-btn-sm" onClick={() => setFilters(DEFAULT_FILTERS)}>
+                  ✕ フィルタを解除
+                </button>
+                {filters.q.trim() && (
+                  <button
+                    className="mc-btn mc-btn-sm mc-btn-primary"
+                    onClick={() => {
+                      setApiSeedQuery(filters.q.trim());
+                      setShowApi(true);
+                    }}
+                  >
+                    🔍 「{filters.q.trim().slice(0, 14)}」を Modrinth / CurseForge で検索
+                  </button>
+                )}
+              </div>
             </div>
           ) : view === "grid" ? (
             <div className="card-grid">
@@ -417,6 +435,7 @@ export function AppShell() {
       <ModSearch
         open={showApi}
         onClose={() => setShowApi(false)}
+        initialQuery={apiSeedQuery}
         existingIds={data.mods.map((m) => m.modId)}
         onImport={(entry) => {
           store.upsertMod(entry);
@@ -684,6 +703,7 @@ function FilterBar({
             placeholder="MOD名・ID・メモ・依存・競合を検索（例: optifine / 自動化）"
             style={{ paddingLeft: 32, paddingRight: 30 }}
             aria-label="MODを検索"
+            type="search"
           />
           {filters.q && (
             <button
