@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ModEntry, ModPack, PackMod, PackSide } from "@/lib/types";
 import { hexToRgba } from "@/lib/utils";
-import { DownloadError, downloadModJar, downloadPackZip, resolveModSource } from "@/lib/download";
+import {
+  DownloadError,
+  downloadModJar,
+  downloadPackZip,
+  resolveModSource,
+  type PackVariant,
+} from "@/lib/download";
 import { PixelIcon } from "./PixelIcon";
 
 type Props = {
@@ -23,7 +29,7 @@ const SIDE_LABEL: Record<PackSide, string> = {
   server: "サーバー",
 };
 
-type RowState = "idle" | "resolving" | "downloading" | "done" | "error" | "skipped";
+type RowState = "idle" | "downloading" | "done" | "error";
 
 function humanSize(bytes: number | null): string {
   if (!bytes || bytes <= 0) return "—";
@@ -31,18 +37,48 @@ function humanSize(bytes: number | null): string {
   return `${(bytes / 1024).toFixed(0)} KB`;
 }
 
+const VARIANTS: {
+  id: PackVariant;
+  label: string;
+  sub: string;
+  color: string;
+  picks: (side: PackSide) => boolean;
+}[] = [
+  {
+    id: "all",
+    label: "全体",
+    sub: "すべてのMOD",
+    color: "#9b8bf4",
+    picks: () => true,
+  },
+  {
+    id: "client",
+    label: "クライアント専用",
+    sub: "クライアント＋両方",
+    color: SIDE_COLOR.client,
+    picks: (side) => side === "client" || side === "both",
+  },
+  {
+    id: "server",
+    label: "サーバー専用",
+    sub: "サーバー＋両方",
+    color: SIDE_COLOR.server,
+    picks: (side) => side === "server" || side === "both",
+  },
+];
+
 /**
- * パックのダウンロード画面。
- * - 全MODをZIPで一括保存（サーバーがストリームでまとめる）
- * - 1件ずつ jar を保存（進捗が見える・失敗しても他は続く）
+ * パックのダウンロード。
+ * ZIP の中身は mods/ の jar だけ（READMEなどは入れない）。
+ * 全体 / クライアント専用 / サーバー専用 の3種類を作り分けられる。
  */
 export function PackDownload({ pack, mods, onClose }: Props) {
-  const [zipBusy, setZipBusy] = useState(false);
-  const [clientOnly, setClientOnly] = useState(false);
+  const [variant, setVariant] = useState<PackVariant>("client");
+  const [busy, setBusy] = useState<PackVariant | null>(null);
   const [rows, setRows] = useState<Record<string, RowState>>({});
   const [sizes, setSizes] = useState<Record<string, number>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [zipProgress, setZipProgress] = useState<{ received: number; total: number | null }>({
+  const [progress, setProgress] = useState<{ received: number; total: number | null }>({
     received: 0,
     total: null,
   });
@@ -50,16 +86,25 @@ export function PackDownload({ pack, mods, onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !zipBusy) onClose();
+      if (e.key === "Escape" && !busy) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, zipBusy]);
+  }, [onClose, busy]);
 
-  /** ダウンロード対象（クライアント用チェック時はサーバー専用を除く） */
+  /** 各 variant に入る MOD */
+  const counts = useMemo(() => {
+    const c: Record<PackVariant, number> = { all: 0, client: 0, server: 0 };
+    for (const { pm } of mods) {
+      for (const v of VARIANTS) if (v.picks(pm.side)) c[v.id] += 1;
+    }
+    return c;
+  }, [mods]);
+
+  const current = VARIANTS.find((v) => v.id === variant)!;
   const targets = useMemo(
-    () => mods.filter(({ pm }) => !(clientOnly && pm.side === "server")),
-    [mods, clientOnly]
+    () => mods.filter(({ pm }) => current.picks(pm.side)),
+    [mods, current]
   );
 
   const missingSource = useMemo(
@@ -67,17 +112,21 @@ export function PackDownload({ pack, mods, onClose }: Props) {
     [targets]
   );
 
-  const runZip = async () => {
-    setZipBusy(true);
+  const runZip = async (v: PackVariant) => {
+    const conf = VARIANTS.find((x) => x.id === v)!;
+    const list = mods.filter(({ pm }) => conf.picks(pm.side));
+    if (list.length === 0) return;
+
+    setBusy(v);
     setMessage("");
-    setZipProgress({ received: 0, total: null });
+    setProgress({ received: 0, total: null });
     try {
       const res = await downloadPackZip({
         packName: pack.name,
         mcVersion: pack.mcVersion,
         loader: pack.loader,
-        clientOnly,
-        items: targets.map(({ mod, pm }) => {
+        variant: v,
+        items: list.map(({ mod, pm }) => {
           const src = resolveModSource(mod);
           return {
             provider: src?.provider ?? "modrinth",
@@ -87,14 +136,14 @@ export function PackDownload({ pack, mods, onClose }: Props) {
             required: pm.required,
           };
         }),
-        onProgress: (received, total) => setZipProgress({ received, total }),
+        onProgress: (received, total) => setProgress({ received, total }),
       });
       setMessage(`${res.fileName} を保存しました（${humanSize(res.bytes)}）`);
     } catch (err) {
       const e = err as DownloadError;
       setMessage(e.message || "ZIPの作成に失敗しました");
     } finally {
-      setZipBusy(false);
+      setBusy(null);
     }
   };
 
@@ -117,9 +166,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
         id: src.id,
         gameVersion: pack.mcVersion || undefined,
         loader: pack.loader,
-        onProgress: (received) => {
-          setSizes((p) => ({ ...p, [mod.id]: received }));
-        },
+        onProgress: (received) => setSizes((p) => ({ ...p, [mod.id]: received })),
       });
       setRows((p) => ({ ...p, [mod.id]: "done" }));
       setSizes((p) => ({ ...p, [mod.id]: res.bytes }));
@@ -130,29 +177,18 @@ export function PackDownload({ pack, mods, onClose }: Props) {
     }
   };
 
-  const runAll = async () => {
-    setMessage("");
-    /* 1件ずつ順番に（サーバーに優しく、進捗も見える） */
-    for (const { mod } of targets) {
-      const state = rows[mod.id];
-      if (state === "done") continue;
-      await runOne(mod);
-    }
-  };
-
-  const doneCount = Object.values(rows).filter((r) => r === "done").length;
-  const zipPct =
-    zipProgress.total && zipProgress.total > 0
-      ? Math.min(100, Math.round((zipProgress.received / zipProgress.total) * 100))
+  const pct =
+    progress.total && progress.total > 0
+      ? Math.min(100, Math.round((progress.received / progress.total) * 100))
       : null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="パックをダウンロード"
+      aria-label="パックをZIPでダウンロード"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !zipBusy) onClose();
+        if (e.target === e.currentTarget && !busy) onClose();
       }}
       style={{
         position: "fixed",
@@ -169,7 +205,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
         className="mc-panel pop-in"
         onMouseDown={(e) => e.stopPropagation()}
         style={{
-          width: "min(760px, 100%)",
+          width: "min(780px, 100%)",
           maxHeight: "88vh",
           display: "flex",
           flexDirection: "column",
@@ -190,57 +226,73 @@ export function PackDownload({ pack, mods, onClose }: Props) {
           <PixelIcon art="emerald" size={24} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2 className="font-pixel" style={{ margin: 0, fontSize: 15 }}>
-              {pack.name} をダウンロード
+              {pack.name} をZIPで保存
             </h2>
             <p style={{ margin: 0, fontSize: 11, color: "var(--mc-dim)" }}>
-              {targets.length} 件のMOD
+              ZIPの中身は mods フォルダの jar だけ
               {pack.mcVersion ? ` ・ MC ${pack.mcVersion}` : ""}
               {` ・ ${pack.loader}`}
             </p>
           </div>
-          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onClose} disabled={zipBusy} aria-label="閉じる">
+          <button
+            className="mc-btn mc-btn-ghost mc-btn-sm"
+            onClick={onClose}
+            disabled={!!busy}
+            aria-label="閉じる"
+          >
             ✕
           </button>
         </div>
 
-        {/* ZIP 一括 */}
-        <div
-          style={{
-            padding: "12px 14px",
-            borderBottom: "1px solid var(--mc-line)",
-            display: "grid",
-            gap: 8,
-            background: "rgba(74,165,232,.05)",
-          }}
-        >
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <button className="mc-btn mc-btn-primary" onClick={runZip} disabled={zipBusy || targets.length === 0}>
-              {zipBusy ? "ZIP作成中…" : "⬇ ZIPでまとめて保存"}
-            </button>
-            <label style={{ display: "flex", gap: 5, alignItems: "center", fontSize: 11.5 }}>
-              <input
-                type="checkbox"
-                checked={clientOnly}
-                onChange={(e) => setClientOnly(e.target.checked)}
-                disabled={zipBusy}
-              />
-              クライアント用（サーバー専用MODを除く）
-            </label>
+        {/* 3種類のZIP */}
+        <div style={{ padding: "12px 14px", display: "grid", gap: 8 }}>
+          <div className="zip-variants">
+            {VARIANTS.map((v) => {
+              const n = counts[v.id];
+              const disabled = n === 0 || !!busy;
+              return (
+                <div
+                  key={v.id}
+                  className="zip-variant"
+                  style={{
+                    borderColor: hexToRgba(v.color, 0.4),
+                    background: hexToRgba(v.color, 0.07),
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
+                    <strong style={{ fontSize: 13, color: v.color }}>{v.label}</strong>
+                    <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>{v.sub}</span>
+                    <span style={{ fontSize: 10.5, color: "var(--mc-dim)", marginLeft: "auto" }}>
+                      {n} 件
+                    </span>
+                  </div>
+                  <button
+                    className="mc-btn mc-btn-sm"
+                    disabled={disabled}
+                    onClick={() => runZip(v.id)}
+                    style={{
+                      width: "100%",
+                      marginTop: 6,
+                      borderColor: hexToRgba(v.color, 0.5),
+                      color: v.color,
+                      fontSize: 11,
+                    }}
+                  >
+                    {busy === v.id ? "作成中…" : `⬇ ${v.label}.zip`}
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
-          <p style={{ margin: 0, fontSize: 11, color: "var(--mc-dim)", lineHeight: 1.6 }}>
-            ZIP には mods/（jar）・README.txt・pack.json・導入先ごとの一覧が入ります。
-            取得できなかったMODは README に理由付きで載ります。
-          </p>
-
-          {zipBusy && (
+          {busy && (
             <div style={{ display: "grid", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11 }}>
                 <span>受信中…</span>
                 <span style={{ color: "var(--mc-dim)" }}>
-                  {humanSize(zipProgress.received)}
-                  {zipProgress.total ? ` / ${humanSize(zipProgress.total)}` : ""}
-                  {zipPct !== null ? ` (${zipPct}%)` : ""}
+                  {humanSize(progress.received)}
+                  {progress.total ? ` / ${humanSize(progress.total)}` : ""}
+                  {pct !== null ? ` (${pct}%)` : ""}
                 </span>
               </div>
               <div
@@ -254,7 +306,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
               >
                 <div
                   style={{
-                    width: zipPct !== null ? `${zipPct}%` : "40%",
+                    width: pct !== null ? `${pct}%` : "40%",
                     height: "100%",
                     background: "linear-gradient(90deg,#4aa5e8,#6ee86e)",
                     transition: "width .2s linear",
@@ -265,28 +317,29 @@ export function PackDownload({ pack, mods, onClose }: Props) {
           )}
 
           {message && (
-            <div style={{ fontSize: 11.5, color: message.includes("保存しました") ? "#6ee86e" : "#ffb3b3" }}>
+            <div
+              style={{
+                fontSize: 11.5,
+                color: message.includes("保存しました") ? "#6ee86e" : "#ffb3b3",
+              }}
+            >
               {message}
-            </div>
-          )}
-
-          {missingSource.length > 0 && (
-            <div style={{ fontSize: 11, color: "#f2c94c" }}>
-              ⚠ {missingSource.length} 件は配布元リンクが無いため自動取得できません（READMEに記載されます）
             </div>
           )}
         </div>
 
-        {/* 1件ずつ */}
-        <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "10px 14px 6px" }}>
+        {/* 個別保存 */}
+        <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 14px 6px" }}>
           <span style={{ fontSize: 11.5, fontWeight: 700 }}>1件ずつ保存</span>
           <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
-            {doneCount} / {targets.length}
+            {Object.values(rows).filter((r) => r === "done").length} / {targets.length}
           </span>
           <div style={{ flex: 1 }} />
-          <button className="mc-btn mc-btn-sm" onClick={runAll} disabled={zipBusy}>
-            すべて順番に保存
-          </button>
+          {missingSource.length > 0 && (
+            <span style={{ fontSize: 10.5, color: "#f2c94c" }}>
+              ⚠ リンク無し {missingSource.length} 件
+            </span>
+          )}
         </div>
 
         <div className="mc-scroll" style={{ overflowY: "auto", padding: "0 10px 12px" }}>
@@ -314,6 +367,11 @@ export function PackDownload({ pack, mods, onClose }: Props) {
                       <span className="mc-chip" style={{ fontSize: 8.5, color: SIDE_COLOR[pm.side] }}>
                         {SIDE_LABEL[pm.side]}
                       </span>
+                      {!pm.required && (
+                        <span className="mc-chip" style={{ fontSize: 8.5, color: "var(--mc-dim)" }}>
+                          任意
+                        </span>
+                      )}
                       {!src && (
                         <span className="mc-chip" style={{ fontSize: 8.5, color: "#f2c94c" }}>
                           リンクなし
@@ -333,7 +391,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
                     <button
                       className="mc-btn mc-btn-sm"
                       onClick={() => runOne(mod)}
-                      disabled={zipBusy || state === "downloading"}
+                      disabled={!!busy || state === "downloading"}
                       style={{
                         fontSize: 10.5,
                         borderColor: hexToRgba(SIDE_COLOR[pm.side], 0.4),
@@ -363,7 +421,7 @@ export function PackDownload({ pack, mods, onClose }: Props) {
             各MODのライセンスに従って利用してください（再配布禁止のMODもあります）
           </span>
           <div style={{ flex: 1 }} />
-          <button className="mc-btn" onClick={onClose} disabled={zipBusy}>
+          <button className="mc-btn" onClick={onClose} disabled={!!busy}>
             閉じる
           </button>
         </div>

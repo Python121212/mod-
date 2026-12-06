@@ -123,12 +123,15 @@ export async function downloadModJar(opts: {
   return { fileName: finalName, bytes: blob.size };
 }
 
-/** パックの ZIP を保存 */
+/** ZIP の種類: 全体 / クライアント専用 / サーバー専用 */
+export type PackVariant = "all" | "client" | "server";
+
+/** パックの ZIP を保存（中身は mods/ の jar だけ） */
 export async function downloadPackZip(opts: {
   packName: string;
   mcVersion?: string;
   loader?: string;
-  clientOnly?: boolean;
+  variant?: PackVariant;
   items: {
     provider: ApiProvider;
     id: string;
@@ -141,6 +144,7 @@ export async function downloadPackZip(opts: {
   onProgress?: (received: number, total: number | null) => void;
   signal?: AbortSignal;
 }): Promise<{ fileName: string; bytes: number }> {
+  const variant = opts.variant ?? "all";
   const { blob, fileName } = await downloadWithProgress(
     "/api/mc/bundle",
     {
@@ -150,14 +154,15 @@ export async function downloadPackZip(opts: {
         packName: opts.packName,
         mcVersion: opts.mcVersion,
         loader: opts.loader,
-        clientOnly: opts.clientOnly,
+        variant,
         items: opts.items,
       }),
       signal: opts.signal,
     },
     opts.onProgress
   );
-  const finalName = fileName || `${opts.packName || "mod-pack"}.zip`;
+  const suffix = variant === "all" ? "" : `-${variant}`;
+  const finalName = fileName || `${opts.packName || "mod-pack"}${suffix}.zip`;
   saveBlob(blob, finalName);
   return { fileName: finalName, bytes: blob.size };
 }

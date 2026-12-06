@@ -547,3 +547,22 @@ textarea {
   outline: none;
   border-color: var(--mc-accent);
 }
+
+/* ZIP の種類（全体 / クライアント / サーバー） */
+.zip-variants {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 620px) {
+  .zip-variants {
+    grid-template-columns: 1fr;
+  }
+}
+.zip-variant {
+  border: 1px solid var(--mc-line-soft);
+  border-radius: 4px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+}
