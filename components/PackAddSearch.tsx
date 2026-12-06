@@ -1,0 +1,781 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ClientApiError,
+  fetchModDetail,
+  searchMods,
+  type ProviderStatus,
+  fetchStatus,
+} from "@/lib/api/client";
+import type { ApiModDetail, ApiProvider, ApiSearchHit, ApiSearchResult } from "@/lib/api/types";
+import { formatDownloads } from "@/lib/api/types";
+import { MC_VERSION_GROUPS, versionMatches } from "@/lib/mcversions";
+import { useDebounced } from "@/lib/useDebounced";
+import { LOADERS, PACK_SIDES, type LoaderId, type ModEntry, type PackSide } from "@/lib/types";
+import { detailToEntry } from "@/lib/api/toEntry";
+import { hexToRgba } from "@/lib/utils";
+import { PixelIcon } from "./PixelIcon";
+import { ProviderBadge, PROVIDER_META } from "./curseforge/ProviderBadge";
+
+const SIDE_COLOR: Record<PackSide, string> = {
+  client: "#4aa5e8",
+  both: "#6ee86e",
+  server: "#f2c94c",
+};
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  /** パックに追加（memoへ保存してからパックへ入れる） */
+  onAdd: (entry: ModEntry, side: PackSide) => void;
+  /** すでにメモにある modId（重複登録を避ける） */
+  existingModIds: string[];
+  /** パックに既に入っている memo の modId */
+  packModIds: string[];
+  /** 既定の導入先 */
+  defaultSide?: PackSide;
+};
+
+const SORT_OPTIONS = [
+  { id: "relevance", label: "関連度順" },
+  { id: "downloads", label: "DL数順" },
+  { id: "updated", label: "更新順" },
+];
+
+const LOADER_OPTIONS = [
+  { id: "any", label: "すべて" },
+  ...LOADERS.filter((l) => l.id !== "vanilla").map((l) => ({ id: l.id, label: l.label })),
+];
+
+const QUICK = ["sodium", "create", "jei", "iris", "lithium", "fabric api"];
+
+export function PackAddSearch({
+  open,
+  onClose,
+  onAdd,
+  existingModIds,
+  packModIds,
+  defaultSide = "both",
+}: Props) {
+  const [provider, setProvider] = useState<ApiProvider>("modrinth");
+  const [q, setQ] = useState("");
+  const [loader, setLoader] = useState("any");
+  const [version, setVersion] = useState("any");
+  const [sort, setSort] = useState("relevance");
+  const [result, setResult] = useState<ApiSearchResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<{ message: string; code?: string } | null>(null);
+  const [status, setStatus] = useState<ProviderStatus | null>(null);
+  const [side, setSide] = useState<PackSide>(defaultSide);
+  const [added, setAdded] = useState<string[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<
+    { provider: ApiProvider; id: string; slug: string; title: string; iconUrl: string | null; downloads: number; loaders: string[] }[]
+  >([]);
+  const [showSuggest, setShowSuggest] = useState(false);
+  const [activeSuggest, setActiveSuggest] = useState(-1);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const reqRef = useRef<AbortController | null>(null);
+  const debouncedQ = useDebounced(q, 320);
+
+  const existing = useMemo(
+    () => new Set(existingModIds.map((x) => x.toLowerCase())),
+    [existingModIds]
+  );
+  const inPack = useMemo(() => new Set(packModIds.map((x) => x.toLowerCase())), [packModIds]);
+
+  const runSearch = useCallback(
+    async (queryOverride?: string) => {
+      reqRef.current?.abort();
+      const ctrl = new AbortController();
+      reqRef.current = ctrl;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await searchMods({
+          q: queryOverride ?? q,
+          provider,
+          loader,
+          version,
+          sort,
+          offset: 0,
+          limit: 24,
+          signal: ctrl.signal,
+        });
+        setResult(res);
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setError({
+          message: (err as ClientApiError).message ?? "検索に失敗しました",
+          code: (err as ClientApiError).code,
+        });
+        setResult(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [q, provider, loader, version, sort]
+  );
+
+  /* 開いたときの初期化 */
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setResult(null);
+    setQ("");
+    setSuggestions([]);
+    const ctrl = new AbortController();
+    fetchStatus(ctrl.signal)
+      .then(setStatus)
+      .catch(() => setStatus(null));
+    return () => ctrl.abort();
+  }, [open, provider]);
+
+  /* 入力補完 */
+  useEffect(() => {
+    if (!open || !showSuggest) return;
+    if (debouncedQ.trim().length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    fetch(`/api/mc/suggest?provider=${provider}&q=${encodeURIComponent(debouncedQ.trim())}`, {
+      signal: ctrl.signal,
+    })
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((d: { items: typeof suggestions }) => setSuggestions(d.items ?? []))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [debouncedQ, provider, open, showSuggest]);
+
+  const addHit = async (hit: ApiSearchHit) => {
+    if (busyId) return;
+    setBusyId(hit.id);
+    try {
+      /* 詳細を取得してメモへ変換 → パックへ */
+      let entry: ModEntry;
+      try {
+        const d = await fetchModDetail(hit.provider, hit.id);
+        entry = detailToEntry(d, {
+          installed: side !== "server",
+          summary: (d.description || hit.description).slice(0, 160),
+        });
+      } catch {
+        /* 詳細が取れなくても検索結果から最低限のメモを作る */
+        const nowIso = new Date().toISOString();
+        entry = {
+          id: `mod-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: hit.title,
+          modId: hit.slug,
+          loader: hit.loaders.filter((l): l is LoaderId =>
+            LOADERS.some((x) => x.id === l)
+          ),
+          mcVersions: hit.gameVersions.slice(0, 8),
+          category: "misc",
+          summary: hit.description.slice(0, 160),
+          memo: `[${PROVIDER_META[hit.provider].label}] ${hit.title}\n${hit.description}`,
+          dependencies: [],
+          compatible: [],
+          conflicts: [],
+          links: [{ label: PROVIDER_META[hit.provider].label, url: hit.url }],
+          installed: false,
+          favorite: false,
+          config: "",
+          tags: [],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+      }
+      onAdd(entry, side);
+      setAdded((prev) => [...prev, hit.slug]);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /* 補完から選んだらそのまま追加（詳細は addHit 内で取得） */
+  const addSuggestion = async (sg: (typeof suggestions)[number]) => {
+    setShowSuggest(false);
+    await addHit({
+      provider: sg.provider,
+      id: sg.id,
+      slug: sg.slug,
+      title: sg.title,
+      description: "",
+      author: "",
+      iconUrl: sg.iconUrl,
+      downloads: sg.downloads,
+      followers: 0,
+      categories: [],
+      loaders: sg.loaders,
+      gameVersions: [],
+      updated: "",
+      url:
+        sg.provider === "modrinth"
+          ? `https://modrinth.com/mod/${sg.slug}`
+          : `https://www.curseforge.com/minecraft/mc-mods/${sg.slug}`,
+      license: null,
+    });
+  };
+
+  if (!open) return null;
+
+  const hits = result?.hits ?? [];
+  const cfReady = status?.curseforge.configured ?? false;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="パックにMODを追加"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 70,
+        background: "rgba(5,7,10,.86)",
+        backdropFilter: "blur(3px)",
+        display: "grid",
+        placeItems: "center",
+        padding: 12,
+      }}
+    >
+      <div
+        className="mc-panel pop-in"
+        onMouseDown={(e) => e.stopPropagation()}
+        style={{
+          width: "min(880px, 100%)",
+          height: "min(84vh, 860px)",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+        }}
+      >
+        {/* ヘッダー */}
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            alignItems: "center",
+            padding: "12px 14px",
+            borderBottom: "1px solid var(--mc-line)",
+            background: "linear-gradient(180deg, rgba(255,255,255,.05), transparent)",
+            flexWrap: "wrap",
+          }}
+        >
+          <PixelIcon art="comparator" size={24} />
+          <div style={{ flex: 1, minWidth: 160 }}>
+            <h2 className="font-pixel" style={{ margin: 0, fontSize: 15.5, lineHeight: 1.25 }}>
+              パックにMODを追加
+            </h2>
+            <p style={{ margin: 0, fontSize: 11, color: "var(--mc-dim)" }}>
+              検索して、追加先を選んでワンクリック追加
+            </p>
+          </div>
+
+          <div style={{ display: "flex", gap: 4 }}>
+            {(["modrinth", "curseforge"] as ApiProvider[]).map((p) => {
+              const meta = PROVIDER_META[p];
+              const on = provider === p;
+              return (
+                <button
+                  key={p}
+                  className="mc-btn mc-btn-sm"
+                  onClick={() => {
+                    setProvider(p);
+                    setResult(null);
+                    setError(null);
+                  }}
+                  aria-pressed={on}
+                  style={
+                    on
+                      ? { background: meta.color, borderColor: meta.color, color: "#0b0d12" }
+                      : { color: "var(--mc-muted)" }
+                  }
+                >
+                  {meta.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onClose} aria-label="閉じる">
+            ✕
+          </button>
+        </div>
+
+        {/* 検索 + 追加先 */}
+        <div
+          style={{
+            padding: "10px 14px",
+            display: "grid",
+            gap: 8,
+            borderBottom: "1px solid var(--mc-line-soft)",
+          }}
+        >
+          <div style={{ position: "relative" }}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setShowSuggest(false);
+                void runSearch();
+              }}
+              style={{ display: "flex", gap: 6 }}
+            >
+              <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+                <span
+                  style={{
+                    position: "absolute",
+                    left: 10,
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    fontSize: 13,
+                    color: "var(--mc-dim)",
+                    pointerEvents: "none",
+                  }}
+                >
+                  🔍
+                </span>
+                <input
+                  ref={inputRef}
+                  value={q}
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                    setShowSuggest(true);
+                    setActiveSuggest(-1);
+                  }}
+                  onFocus={() => setShowSuggest(true)}
+                  onBlur={() => setTimeout(() => setShowSuggest(false), 140)}
+                  onKeyDown={(e) => {
+                    if (showSuggest && suggestions.length > 0) {
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setActiveSuggest((i) => (i + 1) % suggestions.length);
+                        return;
+                      }
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setActiveSuggest((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+                        return;
+                      }
+                      if (e.key === "Enter" && activeSuggest >= 0) {
+                        e.preventDefault();
+                        void addSuggestion(suggestions[activeSuggest]);
+                        return;
+                      }
+                      if (e.key === "Escape") {
+                        setShowSuggest(false);
+                        return;
+                      }
+                    }
+                  }}
+                  placeholder="MOD名で検索（例: sodium / jei / create）"
+                  aria-label="MOD名で検索"
+                  style={{ paddingLeft: 30, fontSize: 14 }}
+                  autoFocus
+                />
+                {q && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQ("");
+                      setSuggestions([]);
+                      inputRef.current?.focus();
+                    }}
+                    aria-label="入力をクリア"
+                    style={{
+                      position: "absolute",
+                      right: 6,
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      background: "none",
+                      border: "none",
+                      color: "var(--mc-dim)",
+                      cursor: "pointer",
+                      fontSize: 14,
+                      padding: 4,
+                      lineHeight: 1,
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <button className="mc-btn mc-btn-primary" type="submit" disabled={loading} style={{ minWidth: 70 }}>
+                {loading ? "…" : "検索"}
+              </button>
+            </form>
+
+            {showSuggest && suggestions.length > 0 && (
+              <div
+                className="mc-panel mc-suggest"
+                role="listbox"
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  top: "calc(100% + 4px)",
+                  zIndex: 5,
+                  padding: 4,
+                  display: "grid",
+                  gap: 2,
+                  maxHeight: 280,
+                  overflowY: "auto",
+                }}
+              >
+                <div style={{ fontSize: 10, color: "var(--mc-dim)", padding: "2px 8px" }}>
+                  クリックで「{PACK_SIDES.find((s) => s.id === side)?.short}」に追加
+                </div>
+                {suggestions.map((sg, i) => (
+                  <button
+                    key={`${sg.provider}-${sg.id}`}
+                    role="option"
+                    aria-selected={i === activeSuggest}
+                    onMouseEnter={() => setActiveSuggest(i)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      void addSuggestion(sg);
+                    }}
+                    disabled={busyId === sg.id}
+                    style={{
+                      display: "flex",
+                      gap: 8,
+                      alignItems: "center",
+                      textAlign: "left",
+                      padding: "6px 8px",
+                      borderRadius: 3,
+                      border: "none",
+                      cursor: "pointer",
+                      background: i === activeSuggest ? "rgba(110,232,110,.13)" : "transparent",
+                      color: "inherit",
+                      font: "inherit",
+                      width: "100%",
+                    }}
+                  >
+                    {sg.iconUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={sg.iconUrl}
+                        alt=""
+                        width={24}
+                        height={24}
+                        style={{ width: 24, height: 24, borderRadius: 2, objectFit: "cover" }}
+                      />
+                    ) : (
+                      <PixelIcon art="cobblestone" size={18} />
+                    )}
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ fontSize: 12.5, fontWeight: 700 }}>{sg.title}</span>
+                      <span style={{ fontSize: 10.5, color: "var(--mc-dim)", marginLeft: 6 }}>
+                        {sg.slug}
+                      </span>
+                    </span>
+                    <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>
+                      ↓ {formatDownloads(sg.downloads)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 追加先セレクタ（最重要） */}
+          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>追加先:</span>
+            {PACK_SIDES.map((s) => {
+              const on = side === s.id;
+              return (
+                <button
+                  key={s.id}
+                  className="mc-btn mc-btn-sm"
+                  onClick={() => setSide(s.id)}
+                  aria-pressed={on}
+                  title={s.desc}
+                  style={
+                    on
+                      ? { background: SIDE_COLOR[s.id], borderColor: SIDE_COLOR[s.id], color: "#0b0d12", fontWeight: 700 }
+                      : { color: SIDE_COLOR[s.id], borderColor: hexToRgba(SIDE_COLOR[s.id], 0.3) }
+                  }
+                >
+                  {s.short}
+                </button>
+              );
+            })}
+            <div style={{ flex: 1 }} />
+            <select
+              value={loader}
+              onChange={(e) => setLoader(e.target.value)}
+              style={{ width: "auto", fontSize: 12, padding: "3px 8px" }}
+              aria-label="ローダー"
+            >
+              {LOADER_OPTIONS.map((l) => (
+                <option key={l.id} value={l.id}>
+                  ローダー: {l.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={version}
+              onChange={(e) => setVersion(e.target.value)}
+              style={{ width: "auto", fontSize: 12, fontFamily: "var(--font-pixel)", padding: "3px 8px" }}
+              aria-label="MCバージョン"
+            >
+              <option value="any">Ver: すべて</option>
+              {MC_VERSION_GROUPS.map((g) => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.versions.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              style={{ width: "auto", fontSize: 12, padding: "3px 8px" }}
+              aria-label="並び順"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {!q && !result && (
+            <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>よく検索される:</span>
+              {QUICK.map((qq) => (
+                <button
+                  key={qq}
+                  className="mc-btn mc-btn-sm"
+                  type="button"
+                  onClick={() => {
+                    setQ(qq);
+                    setShowSuggest(false);
+                    void runSearch(qq);
+                  }}
+                  style={{ fontSize: 11 }}
+                >
+                  {qq}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {provider === "curseforge" && status && !cfReady && (
+            <div
+              style={{
+                fontSize: 11.5,
+                color: "#ffd98e",
+                background: "rgba(242,201,76,.1)",
+                border: "1px solid rgba(242,201,76,.35)",
+                padding: "6px 9px",
+                borderRadius: 3,
+              }}
+            >
+              CurseForge のキーが未設定のため検索できません。Modrinth はそのまま使えます。
+            </div>
+          )}
+          {error && (
+            <div
+              style={{
+                fontSize: 11.5,
+                color: "#ffb3aa",
+                background: "rgba(224,80,63,.1)",
+                border: "1px solid rgba(224,80,63,.35)",
+                padding: "6px 9px",
+                borderRadius: 3,
+                lineHeight: 1.6,
+              }}
+            >
+              {error.message}
+            </div>
+          )}
+        </div>
+
+        {/* 結果 */}
+        <div className="mc-scroll" style={{ flex: 1, overflowY: "auto", padding: 10, display: "grid", gap: 6, alignContent: "start" }}>
+          {!loading && !result && (
+            <div style={{ padding: "32px 18px", textAlign: "center", color: "var(--mc-dim)", display: "grid", gap: 6, justifyItems: "center" }}>
+              <PixelIcon art="crafting-table" size={38} />
+              <p style={{ margin: "6px 0 0", fontSize: 12.5 }}>
+                MOD名を検索すると、ここから直接パックに追加できます
+              </p>
+              <p style={{ margin: 0, fontSize: 11 }}>
+                メモに無いMODでもOK — 自動でMODメモにも保存されます
+              </p>
+            </div>
+          )}
+
+          {loading && (
+            <div style={{ display: "grid", gap: 6 }}>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div
+                  key={i}
+                  style={{
+                    height: 54,
+                    borderRadius: 4,
+                    background:
+                      "linear-gradient(90deg, rgba(255,255,255,.03) 25%, rgba(255,255,255,.07) 50%, rgba(255,255,255,.03) 75%)",
+                    backgroundSize: "200% 100%",
+                    animation: "shimmer 1.3s infinite linear",
+                    border: "1px solid var(--mc-line-soft)",
+                  }}
+                />
+              ))}
+              <style>{`@keyframes shimmer {0%{background-position:200% 0}100%{background-position:-200% 0}}`}</style>
+            </div>
+          )}
+
+          {!loading && result && hits.length === 0 && (
+            <div style={{ padding: 24, textAlign: "center", color: "var(--mc-dim)", fontSize: 12.5 }}>
+              該当するMODが見つかりませんでした
+            </div>
+          )}
+
+          {hits.map((hit) => {
+            const alreadyAdded = added.includes(hit.slug);
+            const alreadyInPack = inPack.has(hit.slug.toLowerCase());
+            const exists = existing.has(hit.slug.toLowerCase());
+            return (
+              <div
+                key={`${hit.provider}-${hit.id}`}
+                className="fade-in"
+                style={{
+                  display: "flex",
+                  gap: 9,
+                  padding: 8,
+                  borderRadius: 4,
+                  background: "rgba(255,255,255,.022)",
+                  border: "1px solid var(--mc-line-soft)",
+                  alignItems: "center",
+                }}
+              >
+                {hit.iconUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={hit.iconUrl}
+                    alt=""
+                    width={38}
+                    height={38}
+                    loading="lazy"
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 3,
+                      objectFit: "cover",
+                      border: "1px solid var(--mc-line)",
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <div className="mc-inset" style={{ width: 38, height: 38, display: "grid", placeItems: "center", flexShrink: 0 }}>
+                    <PixelIcon art="cobblestone" size={22} />
+                  </div>
+                )}
+
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
+                    <strong style={{ fontSize: 13.5 }}>{hit.title}</strong>
+                    {alreadyInPack && (
+                      <span className="mc-chip" style={{ fontSize: 9, color: "#ffd98e", background: "rgba(242,201,76,.12)" }}>
+                        パック内
+                      </span>
+                    )}
+                    {exists && !alreadyInPack && (
+                      <span className="mc-chip" style={{ fontSize: 9, color: "var(--mc-dim)", background: "rgba(255,255,255,.05)" }}>
+                        メモ済
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--mc-muted)", marginTop: 1 }} className="line-clamp-1">
+                    {hit.description}
+                  </div>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 3, alignItems: "center" }}>
+                    <span style={{ fontSize: 10.5, color: "var(--mc-accent-deep)", fontWeight: 700 }}>
+                      ↓ {formatDownloads(hit.downloads)}
+                    </span>
+                    {hit.loaders.slice(0, 3).map((l) => (
+                      <span key={l} className="mc-chip" style={{ fontSize: 9, color: "#9aa3b2", background: "rgba(255,255,255,.05)" }}>
+                        {l}
+                      </span>
+                    ))}
+                    <ProviderBadge provider={hit.provider} size="sm" />
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 3, flexShrink: 0 }}>
+                  {PACK_SIDES.filter((s) => s.id === side).map((s) => (
+                    <button
+                      key={s.id}
+                      className="mc-btn mc-btn-sm"
+                      onClick={() => void addHit(hit)}
+                      disabled={busyId === hit.id || alreadyInPack}
+                      style={{
+                        fontSize: 11,
+                        minWidth: 96,
+                        ...(alreadyInPack
+                          ? { color: "var(--mc-dim)" }
+                          : { background: SIDE_COLOR[s.id], borderColor: SIDE_COLOR[s.id], color: "#0b0d12" }),
+                      }}
+                    >
+                      {busyId === hit.id
+                        ? "追加中…"
+                        : alreadyInPack
+                          ? "✓ パック内"
+                          : `＋ ${s.short}へ`}
+                    </button>
+                  ))}
+                  {alreadyAdded && !alreadyInPack && (
+                    <span style={{ fontSize: 9.5, color: "#6ee86e", textAlign: "center" }}>
+                      ✓ 追加しました
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {!loading && result && hits.length > 0 && (
+            <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--mc-dim)", padding: "6px 0" }}>
+              全 {result.total.toLocaleString()} 件中 {hits.length} 件表示（キーワードを変えて絞り込めます）
+            </div>
+          )}
+        </div>
+
+        {/* フッター */}
+        <div
+          style={{
+            padding: "7px 14px",
+            borderTop: "1px solid var(--mc-line)",
+            fontSize: 11,
+            color: "var(--mc-dim)",
+            display: "flex",
+            gap: 10,
+            flexWrap: "wrap",
+            alignItems: "center",
+            background: "rgba(0,0,0,.18)",
+          }}
+        >
+          <span>
+            追加先: <strong style={{ color: SIDE_COLOR[side] }}>
+              {PACK_SIDES.find((s) => s.id === side)?.label}
+            </strong>
+          </span>
+          <span style={{ flex: 1 }} />
+          <span>追加した MOD は「MOD メモ」にも保存されます</span>
+          <button className="mc-btn mc-btn-sm" onClick={onClose}>
+            完了
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ import {
 } from "@/lib/types";
 import { hexToRgba, uid } from "@/lib/utils";
 import { PixelIcon } from "./PixelIcon";
+import { PackAddSearch } from "./PackAddSearch";
 
 const SIDE_COLOR: Record<PackSide, string> = {
   client: "#4aa5e8",
@@ -29,6 +30,8 @@ type Props = {
   onRemoveMod: (memoModId: string) => void;
   onSetSide: (memoModId: string, side: PackSide) => void;
   onSetRequired: (memoModId: string, required: boolean) => void;
+  /** 検索から新規MODを追加（メモ保存 + パック追加） */
+  onAddFromSearch: (entry: ModEntry, side: PackSide) => void;
 };
 
 type Layout = "columns" | "table";
@@ -43,11 +46,13 @@ export function PackView({
   onRemoveMod,
   onSetSide,
   onSetRequired,
+  onAddFromSearch,
 }: Props) {
   const [tab, setTab] = useState<PackSide | "all">("all");
   const [layout, setLayout] = useState<Layout>("columns");
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const [editMeta, setEditMeta] = useState(false);
 
   const modMap = useMemo(() => new Map(mods.map((m) => [m.id, m])), [mods]);
@@ -291,8 +296,15 @@ export function PackView({
             </button>
           </div>
 
-          <button className="mc-btn mc-btn-sm mc-btn-primary" onClick={() => setShowAdd((v) => !v)}>
-            {showAdd ? "閉じる" : "＋ MODを追加"}
+          <button
+            className="mc-btn mc-btn-sm mc-btn-primary"
+            onClick={() => setShowSearch(true)}
+            title="Modrinth / CurseForge を検索して直接追加"
+          >
+            🔍 検索して追加
+          </button>
+          <button className="mc-btn mc-btn-sm" onClick={() => setShowAdd((v) => !v)}>
+            {showAdd ? "閉じる" : "メモから追加"}
           </button>
         </div>
 
@@ -309,7 +321,7 @@ export function PackView({
             }}
           >
             <div style={{ fontSize: 11.5, color: "var(--mc-dim)", marginBottom: 6 }}>
-              追加する MOD と、導入先を選んでください（メモに登録済みの MOD から選べます）
+              メモに登録済みの MOD から選んで追加します（未登録の MOD は「🔍 検索して追加」へ）
             </div>
             <div style={{ display: "grid", gap: 4 }}>
               {available.length === 0 && (
@@ -362,9 +374,14 @@ export function PackView({
               <p style={{ margin: 0, color: "var(--mc-muted)", fontSize: 13 }}>
                 このパックにはまだ MOD がありません
               </p>
-              <button className="mc-btn mc-btn-primary" onClick={() => setShowAdd(true)}>
-                ＋ MODを追加
-              </button>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+                <button className="mc-btn mc-btn-primary" onClick={() => setShowSearch(true)}>
+                  🔍 検索して追加
+                </button>
+                <button className="mc-btn" onClick={() => setShowAdd(true)}>
+                  メモから追加
+                </button>
+              </div>
             </div>
           ) : layout === "columns" ? (
             /* ---- 3列（クライアント / 両方 / サーバー） ---- */
@@ -450,6 +467,19 @@ export function PackView({
             </div>
           )}
         </div>
+
+        {showSearch && (
+          <PackAddSearch
+            open={showSearch}
+            onClose={() => setShowSearch(false)}
+            onAdd={(entry, side) => {
+              onAddFromSearch(entry, side);
+            }}
+            existingModIds={mods.map((m) => m.modId)}
+            packModIds={packMods.map((x) => x.mod.modId)}
+            defaultSide="both"
+          />
+        )}
 
         {/* フッター: 内訳サマリ */}
         <div

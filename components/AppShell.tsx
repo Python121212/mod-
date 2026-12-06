@@ -559,6 +559,23 @@ export function AppShell() {
           onSetRequired={(memoModId, required) =>
             store.setPackModRequired(openPack.id, memoModId, required)
           }
+          onAddFromSearch={(entry, side) => {
+            /* 検索から追加：メモにも保存し、そのままパックへ入れる */
+            const existingMod = data.mods.find(
+              (m) => m.modId.toLowerCase() === entry.modId.toLowerCase()
+            );
+            /* 同じMODが既にメモにある場合は新規作成せず、既存のIDを使う */
+            const finalId = existingMod ? existingMod.id : entry.id;
+            if (existingMod) {
+              store.upsertMod({ ...entry, id: existingMod.id, createdAt: existingMod.createdAt });
+            } else {
+              store.upsertMod(entry);
+            }
+            store.addModToPack(openPack.id, finalId, side);
+            const sideLabel =
+              side === "client" ? "クライアント" : side === "server" ? "サーバー" : "両方";
+            showToast(`「${entry.name}」を${sideLabel}に追加しました`);
+          }}
         />
       )}
 
