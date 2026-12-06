@@ -69,9 +69,69 @@ export type ModCategory =
   | "library"
   | "misc";
 
+/* ---------------- MOD パック ---------------- */
+
+/** パック内での導入先 */
+export type PackSide = "client" | "both" | "server";
+
+export const PACK_SIDES: {
+  id: PackSide;
+  label: string;
+  short: string;
+  color: string;
+  desc: string;
+}[] = [
+  {
+    id: "client",
+    label: "クライアントのみ",
+    short: "クライアント",
+    color: "#4aa5e8",
+    desc: "描画・UI・ミニマップなど、クライアント側だけで動くMOD",
+  },
+  {
+    id: "both",
+    label: "両方（クライアント＋サーバー）",
+    short: "両方",
+    color: "#6ee86e",
+    desc: "両方に入れないと不具合が出るMOD（多くはここ）",
+  },
+  {
+    id: "server",
+    label: "サーバーのみ",
+    short: "サーバー",
+    color: "#f2c94c",
+    desc: "サーバー側のみで動くMOD（クライアントは不要）",
+  },
+];
+
+/** パックに含まれる MOD 1件 */
+export type PackMod = {
+  /** ModEntry.id への参照 */
+  memoModId: string;
+  side: PackSide;
+  /** 必須 / 任意 */
+  required: boolean;
+  /** パック固有のメモ */
+  note?: string;
+};
+
+export type ModPack = {
+  id: string;
+  name: string;
+  description: string;
+  /** 対象MCバージョン */
+  mcVersion: string;
+  /** 想定ローダー */
+  loader: LoaderId;
+  mods: PackMod[];
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type MemoData = {
-  version: 1;
+  version: 2;
   mods: ModEntry[];
+  packs: ModPack[];
 };
 
 export type CategoryMeta = {

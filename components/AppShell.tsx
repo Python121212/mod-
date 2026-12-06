@@ -9,6 +9,8 @@ import {
   type LoaderId,
   type ModCategory,
   type ModEntry,
+  type ModPack,
+  type PackSide,
 } from "@/lib/types";
 import { hexToRgba } from "@/lib/utils";
 import { CATEGORY_ICONS, ITEM_ART } from "@/lib/pixelarts";
@@ -18,6 +20,8 @@ import { ModDetail } from "./ModDetail";
 import { ModEditor } from "./ModEditor";
 import { CategoryChip, LoaderChip } from "./Chips";
 import { ModSearch } from "./curseforge/ModSearch";
+import { PackList } from "./PackList";
+import { PackView, newPack } from "./PackView";
 import { PROVIDER_META } from "./curseforge/ProviderBadge";
 import { fetchStatus, type ProviderStatus } from "@/lib/api/client";
 
@@ -59,6 +63,12 @@ export function AppShell() {
   const [toast, setToast] = useState("");
   /** 一覧の検索語を API 検索へ引き継ぐ */
   const [apiSeedQuery, setApiSeedQuery] = useState("");
+  /** 表示中のタブ */
+  const [tab, setTab] = useState<"mods" | "packs">("mods");
+  /** 開いているパック */
+  const [openPackId, setOpenPackId] = useState<string | null>(null);
+  /** MOD詳細から「パックに追加」を出すとき用 */
+  const [packPickerFor, setPackPickerFor] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   /* 詳細は常に最新データを参照 */
@@ -174,6 +184,37 @@ export function AppShell() {
     showToast("JSON をエクスポートしました");
   };
 
+  const openPack = useMemo(
+    () => (openPackId ? data.packs.find((p) => p.id === openPackId) ?? null : null),
+    [openPackId, data.packs]
+  );
+
+  const exportPack = (pack: ModPack) => {
+    const payload = {
+      kind: "mc-mod-pack",
+      exportedAt: new Date().toISOString(),
+      pack,
+      mods: pack.mods
+        .map((pm) => data.mods.find((m) => m.id === pm.memoModId))
+        .filter((m): m is ModEntry => !!m),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${pack.name.replace(/[\s/\\:*?"<>|]+/g, "_")}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("パックをエクスポートしました");
+  };
+
+  const createPack = () => {
+    const p = newPack();
+    store.upsertPack(p);
+    setOpenPackId(p.id);
+    showToast("パックを作成しました");
+  };
+
   const importFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -200,6 +241,32 @@ export function AppShell() {
 
           <StatsBar stats={stats} />
 
+          {/* メインタブ */}
+          <div className="main-tabs" role="tablist" aria-label="表示切り替え">
+            <button
+              className="main-tab"
+              role="tab"
+              aria-selected={tab === "mods"}
+              onClick={() => setTab("mods")}
+            >
+              <PixelIcon art="book" size={14} />
+              MOD メモ
+              <span className="count">{data.mods.length}</span>
+            </button>
+            <button
+              className="main-tab"
+              role="tab"
+              aria-selected={tab === "packs"}
+              onClick={() => setTab("packs")}
+            >
+              <PixelIcon art="crafting-table" size={14} />
+              MOD パック
+              <span className="count">{data.packs.length}</span>
+            </button>
+          </div>
+
+          {tab === "mods" && (
+            <>
           <div
             style={{
               fontSize: 11,
@@ -309,6 +376,47 @@ export function AppShell() {
               onToggleFavorite={store.toggleFavorite}
             />
           )}
+            </>
+          )}
+
+          {/* MOD パック */}
+          {tab === "packs" && (
+            <div style={{ marginTop: 4 }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  alignItems: "center",
+                  marginBottom: 10,
+                  flexWrap: "wrap",
+                }}
+              >
+                <p style={{ margin: 0, fontSize: 12.5, color: "var(--mc-muted)", flex: 1, minWidth: 200 }}>
+                  MOD を <strong style={{ color: "#4aa5e8" }}>クライアント</strong> /
+                  <strong style={{ color: "#6ee86e" }}> 両方</strong> /
+                  <strong style={{ color: "#f2c94c" }}> サーバー</strong> に振り分けて管理できます。
+                </p>
+                <button className="mc-btn mc-btn-sm mc-btn-primary" onClick={createPack}>
+                  ＋ 新しいパック
+                </button>
+              </div>
+              <PackList
+                packs={data.packs}
+                mods={data.mods}
+                onOpen={(pack) => setOpenPackId(pack.id)}
+                onNew={createPack}
+                onDelete={(pack) => {
+                  if (confirm(`パック「${pack.name}」を削除しますか？（MODメモ自体は消えません）`)) {
+                    store.removePack(pack.id);
+                    if (openPackId === pack.id) setOpenPackId(null);
+                    showToast("パックを削除しました");
+                  }
+                }}
+                onExport={exportPack}
+              />
+            </div>
+          )}
+
       <footer
         style={{
           marginTop: 40,
@@ -430,6 +538,28 @@ export function AppShell() {
             </div>
           </div>
         </div>
+      )}
+
+      {openPack && (
+        <PackView
+          pack={openPack}
+          mods={data.mods}
+          onUpdate={(p) => store.upsertPack(p)}
+          onClose={() => setOpenPackId(null)}
+          onOpenMod={(id) => {
+            const m = data.mods.find((x) => x.id === id);
+            if (m) {
+              setOpenPackId(null);
+              setDetail(m);
+            }
+          }}
+          onAddModToPack={(memoModId, side) => store.addModToPack(openPack.id, memoModId, side)}
+          onRemoveMod={(memoModId) => store.removeModFromPack(openPack.id, memoModId)}
+          onSetSide={(memoModId, side) => store.setPackModSide(openPack.id, memoModId, side)}
+          onSetRequired={(memoModId, required) =>
+            store.setPackModRequired(openPack.id, memoModId, required)
+          }
+        />
       )}
 
       <ModSearch

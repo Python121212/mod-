@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { CATEGORY_ICONS } from "@/lib/pixelarts";
 import { categoryMeta, loaderMeta, type ModEntry } from "@/lib/types";
 import { formatDate, hexToRgba } from "@/lib/utils";
@@ -15,6 +15,9 @@ type Props = {
   onEdit: (mod: ModEntry) => void;
   onToggleInstalled: (id: string) => void;
   onToggleFavorite: (id: string) => void;
+  /** パックに追加（パックが無いときは undefined） */
+  packs?: { id: string; name: string }[];
+  onAddToPack?: (packId: string, side: "client" | "both" | "server") => void;
 };
 
 function Section({
@@ -81,7 +84,16 @@ function Section({
   );
 }
 
-export function ModDetail({ mod, onClose, onEdit, onToggleInstalled, onToggleFavorite }: Props) {
+export function ModDetail({
+  mod,
+  onClose,
+  onEdit,
+  onToggleInstalled,
+  onToggleFavorite,
+  packs,
+  onAddToPack,
+}: Props) {
+  const [showPackPicker, setShowPackPicker] = useState(false);
   useEffect(() => {
     if (!mod) return;
     const onKey = (e: KeyboardEvent) => {
@@ -477,6 +489,66 @@ export function ModDetail({ mod, onClose, onEdit, onToggleInstalled, onToggleFav
           >
             {mod.installed ? "導入済みを解除" : "✓ 導入済みにする"}
           </button>
+
+          {packs && packs.length > 0 && onAddToPack && (
+            <div style={{ position: "relative", display: "inline-block" }}>
+              <button
+                className="mc-btn"
+                onClick={() => setShowPackPicker((v) => !v)}
+                aria-expanded={showPackPicker}
+              >
+                🧰 パックに追加
+              </button>
+              {showPackPicker && (
+                <div
+                  className="mc-panel pop-in"
+                  style={{
+                    position: "absolute",
+                    bottom: "calc(100% + 6px)",
+                    right: 0,
+                    zIndex: 5,
+                    minWidth: 260,
+                    padding: 8,
+                    display: "grid",
+                    gap: 6,
+                  }}
+                >
+                  <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>追加先のパックを選択</span>
+                  {packs.map((p) => (
+                    <div key={p.id} style={{ display: "grid", gap: 3 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700 }}>{p.name}</span>
+                      <div style={{ display: "flex", gap: 3 }}>
+                        {(
+                          [
+                            { id: "client", label: "クライアント", color: "#4aa5e8" },
+                            { id: "both", label: "両方", color: "#6ee86e" },
+                            { id: "server", label: "サーバー", color: "#f2c94c" },
+                          ] as const
+                        ).map((sd) => (
+                          <button
+                            key={sd.id}
+                            className="mc-btn mc-btn-sm"
+                            onClick={() => {
+                              onAddToPack(p.id, sd.id);
+                              setShowPackPicker(false);
+                            }}
+                            style={{
+                              fontSize: 10,
+                              padding: "2px 6px",
+                              color: sd.color,
+                              borderColor: hexToRgba(sd.color, 0.35),
+                            }}
+                          >
+                            ＋ {sd.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div style={{ flex: 1 }} />
           <button className="mc-btn mc-btn-gold" onClick={() => onEdit(mod)}>
             編集

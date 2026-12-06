@@ -2,16 +2,43 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SAMPLE_DATA, SAMPLE_MOD_IDS } from "./seed";
-import type { MemoData, ModEntry } from "./types";
+import type { MemoData, ModEntry, ModPack, PackMod, PackSide } from "./types";
 
 const STORAGE_KEY = "mc-mod-memo:v1";
 /** 旧バージョンが自動で入れたサンプルを除去したことを記録するキー */
 const MIGRATION_KEY = "mc-mod-memo:v1:no-seed";
 
-const EMPTY: MemoData = { version: 1, mods: [] };
+const EMPTY: MemoData = { version: 2, mods: [], packs: [] };
 
 function cloneSample(): MemoData {
   return JSON.parse(JSON.stringify(SAMPLE_DATA)) as MemoData;
+}
+
+/** パック1件を安全な形に整える */
+function normalizePack(raw: unknown): ModPack | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Partial<ModPack>;
+  if (typeof p.id !== "string" || typeof p.name !== "string") return null;
+  const mods: PackMod[] = Array.isArray(p.mods)
+    ? p.mods
+        .filter((m): m is PackMod => !!m && typeof (m as PackMod).memoModId === "string")
+        .map((m) => ({
+          memoModId: m.memoModId,
+          side: (["client", "both", "server"] as PackSide[]).includes(m.side) ? m.side : "both",
+          required: m.required !== false,
+          note: typeof m.note === "string" ? m.note : undefined,
+        }))
+    : [];
+  return {
+    id: p.id,
+    name: p.name,
+    description: typeof p.description === "string" ? p.description : "",
+    mcVersion: typeof p.mcVersion === "string" ? p.mcVersion : "",
+    loader: (p.loader ?? "fabric") as ModPack["loader"],
+    mods,
+    createdAt: typeof p.createdAt === "string" ? p.createdAt : new Date().toISOString(),
+    updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : new Date().toISOString(),
+  };
 }
 
 function normalize(raw: unknown): MemoData {
@@ -19,10 +46,14 @@ function normalize(raw: unknown): MemoData {
   const data = raw as Partial<MemoData>;
   if (!Array.isArray(data.mods)) return { ...EMPTY };
   return {
-    version: 1,
+    version: 2,
     mods: data.mods.filter(
       (m): m is ModEntry => !!m && typeof (m as ModEntry).id === "string"
     ),
+    /* v1 のデータには packs が無い → 空配列で移行 */
+    packs: Array.isArray(data.packs)
+      ? (data.packs.map(normalizePack).filter(Boolean) as ModPack[])
+      : [],
   };
 }
 
@@ -100,7 +131,16 @@ export function useMemoStore() {
   }, []);
 
   const removeMod = useCallback((id: string) => {
-    setData((prev) => ({ ...prev, mods: prev.mods.filter((m) => m.id !== id) }));
+    setData((prev) => ({
+      ...prev,
+      mods: prev.mods.filter((m) => m.id !== id),
+      /* 削除したMODはパックからも取り除く */
+      packs: prev.packs.map((p) =>
+        p.mods.some((pm) => pm.memoModId === id)
+          ? { ...p, mods: p.mods.filter((pm) => pm.memoModId !== id), updatedAt: new Date().toISOString() }
+          : p
+      ),
+    }));
   }, []);
 
   const toggleInstalled = useCallback((id: string) => {
@@ -131,7 +171,7 @@ export function useMemoStore() {
   }, []);
 
   const clearAll = useCallback(() => {
-    setData({ version: 1, mods: [] });
+    setData({ version: 2, mods: [], packs: [] });
   }, []);
 
   const importJson = useCallback((text: string) => {
@@ -141,6 +181,89 @@ export function useMemoStore() {
   }, []);
 
   const exportJson = useCallback(() => JSON.stringify(data, null, 2), [data]);
+
+  /* ---------------- パック操作 ---------------- */
+
+  const upsertPack = useCallback((pack: ModPack) => {
+    setData((prev) => {
+      const nowIso = new Date().toISOString();
+      const exists = prev.packs.some((p) => p.id === pack.id);
+      const next: ModPack = { ...pack, updatedAt: nowIso };
+      return {
+        ...prev,
+        packs: exists
+          ? prev.packs.map((p) => (p.id === pack.id ? next : p))
+          : [{ ...next, createdAt: next.createdAt || nowIso }, ...prev.packs],
+      };
+    });
+  }, []);
+
+  const removePack = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, packs: prev.packs.filter((p) => p.id !== id) }));
+  }, []);
+
+  const addModToPack = useCallback((packId: string, memoModId: string, side: PackSide = "both") => {
+    setData((prev) => ({
+      ...prev,
+      packs: prev.packs.map((p) => {
+        if (p.id !== packId) return p;
+        if (p.mods.some((m) => m.memoModId === memoModId)) return p;
+        return {
+          ...p,
+          mods: [...p.mods, { memoModId, side, required: true }],
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+    }));
+  }, []);
+
+  const setPackModSide = useCallback((packId: string, memoModId: string, side: PackSide) => {
+    setData((prev) => ({
+      ...prev,
+      packs: prev.packs.map((p) =>
+        p.id !== packId
+          ? p
+          : {
+              ...p,
+              mods: p.mods.map((m) => (m.memoModId === memoModId ? { ...m, side } : m)),
+              updatedAt: new Date().toISOString(),
+            }
+      ),
+    }));
+  }, []);
+
+  const setPackModRequired = useCallback(
+    (packId: string, memoModId: string, required: boolean) => {
+      setData((prev) => ({
+        ...prev,
+        packs: prev.packs.map((p) =>
+          p.id !== packId
+            ? p
+            : {
+                ...p,
+                mods: p.mods.map((m) => (m.memoModId === memoModId ? { ...m, required } : m)),
+                updatedAt: new Date().toISOString(),
+              }
+        ),
+      }));
+    },
+    []
+  );
+
+  const removeModFromPack = useCallback((packId: string, memoModId: string) => {
+    setData((prev) => ({
+      ...prev,
+      packs: prev.packs.map((p) =>
+        p.id !== packId
+          ? p
+          : {
+              ...p,
+              mods: p.mods.filter((m) => m.memoModId !== memoModId),
+              updatedAt: new Date().toISOString(),
+            }
+      ),
+    }));
+  }, []);
 
   const stats = useMemo(() => {
     const total = data.mods.length;
@@ -162,6 +285,12 @@ export function useMemoStore() {
     toggleFavorite,
     loadSample,
     clearAll,
+    upsertPack,
+    removePack,
+    addModToPack,
+    removeModFromPack,
+    setPackModSide,
+    setPackModRequired,
     importJson,
     exportJson,
   };

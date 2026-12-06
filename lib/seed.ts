@@ -231,8 +231,26 @@ export const SAMPLE_MODS: ModEntry[] = [
 ];
 
 export const SAMPLE_DATA: MemoData = {
-  version: 1,
+  version: 2,
   mods: SAMPLE_MODS,
+  packs: [
+    {
+      id: "pack-sample-fabric",
+      name: "Fabric 軽量化パック",
+      description: "1.21.4 向けの軽量化セット。クライアントは Sodium/Iris、サーバーは Lithium。",
+      mcVersion: "1.21.4",
+      loader: "fabric",
+      createdAt: now,
+      updatedAt: now,
+      mods: [
+        { memoModId: "m-sodium", side: "client", required: true },
+        { memoModId: "m-iris", side: "client", required: false },
+        { memoModId: "m-lithium", side: "both", required: true },
+        { memoModId: "m-fabric-api", side: "both", required: true },
+        { memoModId: "m-jade", side: "client", required: false },
+      ],
+    },
+  ],
 };
 
 /** 互換用の別名（既存コードが参照していても壊さない） */
