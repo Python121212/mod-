@@ -671,26 +671,11 @@ export function AppShell() {
       {toast && (
         <div
           role="status"
-          className="pop-in"
-          style={{
-            position: "fixed",
-            bottom: 22,
-            left: "50%",
-            transform: "translateX(-50%)",
-            zIndex: 90,
-            background: "#2b3038",
-            border: "2px solid #0a0b0e",
-            borderTopColor: "var(--mc-gold)",
-            borderLeftColor: "var(--mc-gold)",
-            padding: "9px 16px",
-            fontSize: 13,
-            fontWeight: 700,
-            textShadow: "1px 1px 0 #000",
-            boxShadow: "0 4px 0 rgba(0,0,0,.5), 0 12px 30px rgba(0,0,0,.6)",
-            maxWidth: "calc(100vw - 32px)",
-          }}
+          className="pop-in mc-toast"
+          style={{ maxWidth: "calc(100vw - 32px)" }}
         >
-          {toast}
+          <PixelIcon art={ITEM_ART["emerald"]} size={16} />
+          <span>{toast}</span>
         </div>
       )}
     </div>
@@ -1082,12 +1067,14 @@ function FilterBar({
         }}
       >
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
-          <span style={{ fontSize: 11, color: "var(--mc-dim)", marginRight: 2 }}>ローダー</span>
+          <span style={{ fontSize: 11, color: "var(--mc-dim)", marginRight: 2 }}>
+            {tr(locale, "filter.loader")}
+          </span>
           <button
             className={`mc-btn mc-btn-sm ${filters.loader === "all" ? "mc-btn-primary" : ""}`}
             onClick={() => setFilters((f) => ({ ...f, loader: "all" }))}
           >
-            全部
+            {tr(locale, "common.all")}
           </button>
           {LOADERS.map((l) => {
             const on = filters.loader === l.id;
@@ -1112,14 +1099,14 @@ function FilterBar({
         </div>
 
         <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>Ver.</span>
+          <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>{tr(locale, "filter.version")}</span>
           <select
             value={filters.version}
             onChange={(e) => setFilters((f) => ({ ...f, version: e.target.value }))}
             style={{ width: "auto", fontSize: 12, fontFamily: "var(--font-pixel)" }}
             aria-label="対応バージョン"
           >
-            <option value="all">すべて</option>
+            <option value="all">{tr(locale, "common.all")}</option>
             {allVersions.map((v) => (
               <option key={v} value={v}>
                 {v}

@@ -274,7 +274,9 @@ export function ModEditor({ open, initial, onClose, onSave, onDelete, ask }: Pro
               )}
               <div className="form-2col">
                 <label style={labelStyle}>
-                  MOD名 <span style={{ color: "var(--mc-red)" }}>*</span>
+                  <span>
+                    MOD名 <span style={{ color: "var(--mc-red)" }}>*</span>
+                  </span>
                   <input
                     autoFocus
                     value={draft.name}

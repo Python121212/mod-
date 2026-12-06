@@ -51,33 +51,38 @@ html, body { padding: 0; margin: 0; height: 100%; }
 
 body {
   background-color: var(--mc-bg);
+  /* マイクラの石ブロック肌。暗いオーバーレイを重ねて本文の可読性は保つ */
   background-image:
-    linear-gradient(rgba(16, 19, 26, 0.88), rgba(11, 13, 18, 0.94)),
-    var(--tex-deep);
-  background-size: auto, 32px 32px;
+    linear-gradient(rgba(13, 16, 22, 0.55), rgba(9, 11, 16, 0.68)),
+    var(--tex-deepslate);
+  background-size: auto, 128px 128px;
   background-repeat: repeat, repeat;
   background-attachment: fixed;
   color: var(--mc-text);
   font-family: var(--font-body), "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN",
     "Noto Sans JP", Meiryo, system-ui, sans-serif;
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 14.5px;
+  line-height: 1.72;
+  letter-spacing: 0.012em;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 夜空グラデ + 石ブロックの目地（96px グリッド）を重ねる＝マイクラの世界っぽさ */
+body::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 100%;
+  z-index: -1;
+  background-image:
+    linear-gradient(180deg, rgba(20, 30, 56, 0.55), transparent 340px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 128px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 128px);
 }
 
 /* テクスチャはドット感を保ち、MODアイコン等の画像は通常描画 */
 img { image-rendering: auto; }
-
-/* 上端は空（夜空）っぽいグラデ */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto 0;
-  height: 340px;
-  pointer-events: none;
-  z-index: -1;
-  background: linear-gradient(180deg, rgba(20, 30, 56, 0.55), transparent);
-}
 
 /* 下端の岩盤 */
 body::after {
@@ -140,9 +145,62 @@ select option { background: #1b1e24; color: var(--mc-text); }
 textarea { resize: vertical; line-height: 1.7; }
 
 /* ---------- フォント ---------- */
+/*
+ * マイクラ風ピクセルフォント。
+ * DotGothic16 は素のままだと細く、小さいサイズで潰れて読みにくいため
+ * 「text-stroke で太らせる + 2px のドロップシャドウ」で MC の文字に寄せる。
+ */
 .font-pixel {
   font-family: var(--font-pixel), "DotGothic16", monospace;
+  font-size: max(13px, 1em);
   letter-spacing: 0.03em;
+  -webkit-text-stroke: 0.5px currentColor;
+  paint-order: stroke fill;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* 小さいチップ・バッジ類は細いままだと読めないので少しだけ太らせる */
+.mc-chip,
+.mc-loader,
+.main-tab,
+.mc-btn .mc-btn-label {
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* 入力欄は編集しやすさ優先で通常フォント＋読みやすいサイズに */
+input,
+select,
+textarea {
+  font-family: var(--font-body), "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", Meiryo, system-ui, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
+/* 本文は行間を広げて読みやすく */
+body {
+  font-size: 14.5px;
+  line-height: 1.72;
+  letter-spacing: 0.012em;
+}
+
+/* ロゴは MC のタイトルロゴ風（石テクスチャ + 濃い縁取り + 落ち影） */
+.mc-logo {
+  -webkit-text-stroke: 1.1px currentColor;
+  paint-order: stroke fill;
+  /* 石肌の文字 */
+  background-image: url(/tex/stone.png);
+  background-size: 48px 48px;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  /* 縁取り（塗りの下に回す）と落ち影 */
+  filter:
+    drop-shadow(2px 0 0 #0f1a0c) drop-shadow(-2px 0 0 #0f1a0c)
+    drop-shadow(0 2px 0 #0f1a0c) drop-shadow(0 -2px 0 #0f1a0c)
+    drop-shadow(0 4px 0 rgba(0, 0, 0, 0.75));
 }
 
 /* ---------- パネル（石ブロックの GUI 枠） ---------- */
@@ -150,9 +208,9 @@ textarea { resize: vertical; line-height: 1.7; }
   position: relative;
   background-color: #33373e;
   background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.2)),
-    var(--tex-panel);
-  background-size: auto, 32px 32px;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.34)),
+    var(--tex-stone);
+  background-size: auto, 64px 64px;
   background-blend-mode: normal, overlay;
   border: 2px solid #0a0b0e;
   border-top-color: #626873;
@@ -301,14 +359,16 @@ textarea { resize: vertical; line-height: 1.7; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 6px;
+  padding: 1.5px 7px;
   border-radius: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.65;
-  border: 1px solid rgba(0, 0, 0, 0.5);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55);
+  line-height: 1.6;
+  border: 1px solid rgba(0, 0, 0, 0.55);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.65);
   white-space: nowrap;
 }
 
@@ -777,14 +837,7 @@ textarea { resize: vertical; line-height: 1.7; }
    追加分：マイクラ寄せの細部
    ================================================================== */
 
-/* タイトルロゴ（草ブロック風の縁取り） */
-.mc-logo {
-  color: #e9ffe4;
-  text-shadow:
-    3px 3px 0 #10240c,
-    4px 4px 0 #000,
-    0 0 18px rgba(94, 230, 94, 0.35);
-}
+/* タイトルロゴは上部の .mc-logo（石テクスチャ）で定義 */
 
 /* ヘッダー下に草ブロックの帯 */
 .mc-titlebar {
@@ -956,4 +1009,117 @@ hr,
   border-left-color: #3b414b;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+
+/* ==================================================================
+   追加のマイクラ要素
+   ================================================================== */
+
+/* 見出しの左に「石の柱」を立てる（MC の GUI タイトル風） */
+.mc-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  color: #e8f7e4;
+  -webkit-text-stroke: 0.5px currentColor;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+  margin: 0 0 8px;
+}
+.mc-section-title::before {
+  content: "";
+  width: 6px;
+  height: 18px;
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #7bf07b, #3f9b3a);
+  border: 1px solid #0a0b0e;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* ホバー時の「選択枠」を MC の白枠に */
+.mc-card {
+  transition: box-shadow 0.1s steps(2), transform 0.06s steps(1);
+}
+.mc-card:hover {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.75),
+    0 4px 0 rgba(0, 0, 0, 0.45),
+    0 10px 26px rgba(0, 0, 0, 0.5) !important;
+}
+.mc-card:active { transform: translateY(1px); }
+
+/* ボタンの押下をよりカクつかせる（MC のボタンらしさ） */
+.mc-btn:active:not(:disabled) {
+  filter: brightness(0.92);
+  box-shadow:
+    inset 0 3px 0 rgba(0, 0, 0, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ツールチップ（MC のアイテム説明の黒枠） */
+.mc-tooltip {
+  background: #100010;
+  border: 2px solid #2d0a63;
+  border-top-color: #4b1d8f;
+  border-left-color: #4b1d8f;
+  color: #e8e8ff;
+  font-size: 12px;
+  padding: 4px 7px;
+  box-shadow: 0 0 0 1px #000;
+}
+
+/* トースト = MC の「アイテム入手」ポップアップ風 */
+.mc-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #2b3038;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.25)),
+    var(--tex-panel);
+  background-size: auto, 32px 32px;
+  background-blend-mode: normal, overlay;
+  border: 2px solid #0a0b0e;
+  border-top-color: rgba(255, 255, 255, 0.5);
+  border-left-color: rgba(255, 255, 255, 0.5);
+  padding: 8px 14px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  font-weight: 700;
+  color: #f6fff2;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 0.4px currentColor;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65);
+  box-shadow:
+    0 4px 0 rgba(0, 0, 0, 0.5),
+    0 10px 26px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(94, 230, 94, 0.25);
+}
+.mc-toast::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(94, 230, 94, 0.3);
+}
+
+@media (max-width: 640px) {
+  .mc-toast {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+    justify-content: center;
+    font-size: 12px;
+    padding: 8px 10px;
+    text-align: center;
+  }
 }
