@@ -1,0 +1,988 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemoStore } from "@/lib/store";
+import {
+  LOADERS,
+  MOD_CATEGORIES,
+  categoryMeta,
+  type LoaderId,
+  type ModCategory,
+  type ModEntry,
+} from "@/lib/types";
+import { hexToRgba } from "@/lib/utils";
+import { CATEGORY_ICONS, ITEM_ART } from "@/lib/pixelarts";
+import { PixelIcon } from "./PixelIcon";
+import { ModCard } from "./ModCard";
+import { ModDetail } from "./ModDetail";
+import { ModEditor } from "./ModEditor";
+import { CategoryChip, LoaderChip } from "./Chips";
+
+type SortId = "updated" | "name" | "category";
+type ViewId = "grid" | "list";
+
+type Filters = {
+  q: string;
+  category: ModCategory | "all";
+  loader: LoaderId | "all";
+  version: string | "all";
+  installedOnly: boolean;
+  favoritesOnly: boolean;
+};
+
+const DEFAULT_FILTERS: Filters = {
+  q: "",
+  category: "all",
+  loader: "all",
+  version: "all",
+  installedOnly: false,
+  favoritesOnly: false,
+};
+
+export function AppShell() {
+  const store = useMemoStore();
+  const { data, saveState, stats } = store;
+
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [sort, setSort] = useState<SortId>("updated");
+  const [view, setView] = useState<ViewId>("grid");
+  const [detail, setDetail] = useState<ModEntry | null>(null);
+  const [editing, setEditing] = useState<ModEntry | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [toast, setToast] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  /* 詳細は常に最新データを参照 */
+  const detailLive = useMemo(
+    () => (detail ? data.mods.find((m) => m.id === detail.id) ?? null : null),
+    [detail, data.mods]
+  );
+
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing =
+        !!el &&
+        (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+      if (typing) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        setEditing(null);
+        setEditorOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const showToast = (msg: string) => setToast(msg);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  /* 全てのバージョン候補 */
+  const allVersions = useMemo(() => {
+    const set = new Set<string>();
+    data.mods.forEach((m) => m.mcVersions.forEach((v) => set.add(v)));
+    return [...set].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+  }, [data.mods]);
+
+  const filtered = useMemo(() => {
+    const q = filters.q.trim().toLowerCase();
+    let list = data.mods.filter((m) => {
+      if (filters.category !== "all" && m.category !== filters.category) return false;
+      if (filters.loader !== "all" && !m.loader.includes(filters.loader)) return false;
+      if (filters.version !== "all" && !m.mcVersions.includes(filters.version)) return false;
+      if (filters.installedOnly && !m.installed) return false;
+      if (filters.favoritesOnly && !m.favorite) return false;
+      if (!q) return true;
+      const hay = [
+        m.name,
+        m.modId,
+        m.summary,
+        m.memo,
+        m.config,
+        m.tags.join(" "),
+        m.dependencies.join(" "),
+        m.compatible.join(" "),
+        m.conflicts.join(" "),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+    list = [...list].sort((a, b) => {
+      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+      if (sort === "name") return a.name.localeCompare(b.name, "ja");
+      if (sort === "category") {
+        const ca = MOD_CATEGORIES.findIndex((c) => c.id === a.category);
+        const cb = MOD_CATEGORIES.findIndex((c) => c.id === b.category);
+        return ca - cb || a.name.localeCompare(b.name, "ja");
+      }
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
+    return list;
+  }, [data.mods, filters, sort]);
+
+  const activeFilterCount =
+    (filters.category !== "all" ? 1 : 0) +
+    (filters.loader !== "all" ? 1 : 0) +
+    (filters.version !== "all" ? 1 : 0) +
+    (filters.installedOnly ? 1 : 0) +
+    (filters.favoritesOnly ? 1 : 0);
+
+  const openNew = () => {
+    setEditing(null);
+    setEditorOpen(true);
+  };
+
+  const exportFile = () => {
+    const blob = new Blob([store.exportJson()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mc-mod-memo-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("JSON をエクスポートしました");
+  };
+
+  const importFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      const n = store.importJson(text);
+      setShowImport(false);
+      showToast(`${n} 件の MOD メモを読み込みました`);
+    } catch {
+      setImportText("");
+      showToast("読み込みに失敗しました（JSON 形式を確認してください）");
+    }
+  };
+
+  return (
+    <div style={{ maxWidth: 1240, margin: "0 auto", padding: "0 16px 64px" }}>
+      <Header saveState={saveState} onNew={openNew} />
+
+          <StatsBar stats={stats} />
+
+          <div
+            style={{
+              fontSize: 11,
+              color: "var(--mc-dim)",
+              margin: "-4px 0 10px",
+              display: "flex",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span>
+              <span className="kbd">/</span> 検索
+            </span>
+            <span>
+              <span className="kbd">N</span> 新規メモ
+            </span>
+            <span className="hide-mobile">
+              <span className="kbd">Esc</span> 閉じる
+            </span>
+          </div>
+
+          <FilterBar
+            filters={filters}
+            setFilters={setFilters}
+            allVersions={allVersions}
+            activeFilterCount={activeFilterCount}
+            resultCount={filtered.length}
+            total={data.mods.length}
+            sort={sort}
+            setSort={setSort}
+            view={view}
+            setView={setView}
+            searchRef={searchRef}
+            onExport={exportFile}
+            onImport={() => {
+              setImportText("");
+              setShowImport(true);
+            }}
+            onReset={async () => {
+              if (confirm("サンプルの MOD メモに戻します。現在の内容は失われます。よろしいですか？")) {
+                store.resetAll();
+                showToast("サンプルデータに戻しました");
+              }
+            }}
+          />
+
+          {data.mods.length === 0 ? (
+            <EmptyState
+              onNew={openNew}
+              onRestore={() => {
+                store.resetAll();
+                showToast("サンプルデータを復元しました");
+              }}
+            />
+          ) : filtered.length === 0 ? (
+            <div
+              className="mc-panel"
+              style={{ padding: 32, textAlign: "center", color: "var(--mc-muted)" }}
+            >
+              <PixelIcon art="cobblestone" size={48} />
+              <p style={{ margin: "12px 0 4px", fontWeight: 700 }}>条件に合う MOD が見つかりません</p>
+              <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "var(--mc-dim)" }}>
+                検索語を短くするか、フィルタを解除してみてください。
+              </p>
+              <button className="mc-btn" onClick={() => setFilters(DEFAULT_FILTERS)}>
+                フィルタを解除
+              </button>
+            </div>
+          ) : view === "grid" ? (
+            <div className="card-grid">
+              {filtered.map((m) => (
+                <ModCard
+                  key={m.id}
+                  mod={m}
+                  query={filters.q.trim()}
+                  onOpen={(id) => setDetail(data.mods.find((x) => x.id === id) ?? null)}
+                  onToggleInstalled={store.toggleInstalled}
+                  onToggleFavorite={store.toggleFavorite}
+                />
+              ))}
+            </div>
+          ) : (
+            <ModTable
+              mods={filtered}
+              onOpen={(mod) => setDetail(mod)}
+              onToggleInstalled={store.toggleInstalled}
+              onToggleFavorite={store.toggleFavorite}
+            />
+          )}
+      <footer
+        style={{
+          marginTop: 40,
+          paddingTop: 16,
+          borderTop: "1px solid var(--mc-line-soft)",
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          fontSize: 11.5,
+          color: "var(--mc-dim)",
+        }}
+      >
+        <span>
+          MOD MEMO — データはこのブラウザの localStorage にのみ保存されます。サーバーには送信されません。
+        </span>
+        <span className="font-pixel">Minecraft is a trademark of Mojang Studios.</span>
+      </footer>
+
+      {/* モーダル */}
+      <ModDetail
+        mod={detailLive}
+        onClose={() => setDetail(null)}
+        onEdit={(m) => {
+          setEditing(m);
+          setDetail(null);
+          setEditorOpen(true);
+        }}
+        onToggleInstalled={store.toggleInstalled}
+        onToggleFavorite={store.toggleFavorite}
+      />
+
+      <ModEditor
+        open={editorOpen}
+        initial={editing}
+        onClose={() => {
+          setEditorOpen(false);
+          setEditing(null);
+        }}
+        onSave={(m) => {
+          store.upsertMod(m);
+          showToast(editing ? "MODメモを更新しました" : "MODメモを追加しました");
+        }}
+        onDelete={(id) => {
+          store.removeMod(id);
+          setDetail(null);
+          showToast("MODメモを削除しました");
+        }}
+      />
+
+      {showImport && (
+        <div
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowImport(false);
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 70,
+            background: "rgba(5,7,10,.72)",
+            backdropFilter: "blur(3px)",
+            display: "grid",
+            placeItems: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            className="mc-panel pop-in"
+            onMouseDown={(e) => e.stopPropagation()}
+            style={{ width: "min(560px, 100%)", padding: 16, display: "grid", gap: 12 }}
+          >
+            <div>
+              <h3 className="font-pixel" style={{ margin: 0, fontSize: 16 }}>
+                バックアップを読み込む
+              </h3>
+              <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--mc-dim)" }}>
+                エクスポートした JSON を選択すると、現在のメモが置き換わります。
+              </p>
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importFile(f);
+              }}
+              style={{ padding: 8 }}
+            />
+            <div style={{ display: "grid", gap: 6 }}>
+              <span style={{ fontSize: 12, color: "var(--mc-dim)" }}>または JSON を貼り付け</span>
+              <textarea
+                rows={7}
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                placeholder='{"version":1,"mods":[...]}'
+                style={{ fontFamily: "var(--font-pixel)", fontSize: 12 }}
+              />
+            </div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={() => setShowImport(false)}>
+                キャンセル
+              </button>
+              <button
+                className="mc-btn mc-btn-primary"
+                disabled={!importText.trim()}
+                onClick={() => {
+                  try {
+                    const n = store.importJson(importText);
+                    setShowImport(false);
+                    showToast(`${n} 件の MOD メモを読み込みました`);
+                  } catch {
+                    showToast("JSON の形式が正しくありません");
+                  }
+                }}
+              >
+                読み込む
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div
+          role="status"
+          className="pop-in"
+          style={{
+            position: "fixed",
+            bottom: 22,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 90,
+            background: "#20252f",
+            border: "1px solid var(--mc-line)",
+            borderLeft: "3px solid var(--mc-accent)",
+            padding: "9px 16px",
+            borderRadius: 4,
+            fontSize: 13,
+            boxShadow: "0 10px 30px rgba(0,0,0,.5)",
+            maxWidth: "calc(100vw - 32px)",
+          }}
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function Header({
+  saveState,
+  onNew,
+}: {
+  saveState: "idle" | "saved" | "error";
+  onNew: () => void;
+}) {
+  return (
+    <header className="app-header">
+      <div
+        className="mc-panel"
+        style={{ padding: 7, display: "grid", placeItems: "center" }}
+        aria-hidden
+      >
+        <PixelIcon art={ITEM_ART["crafting-table"]} size={38} />
+      </div>
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <h1
+          className="font-pixel"
+          style={{
+            margin: 0,
+            fontSize: 26,
+            lineHeight: 1.15,
+            letterSpacing: "0.02em",
+            textShadow: "0 2px 0 #000, 0 0 22px rgba(110,232,110,.18)",
+          }}
+        >
+          MOD MEMO
+        </h1>
+        <p style={{ margin: "2px 0 0", fontSize: 12.5, color: "var(--mc-muted)" }}>
+          マイクラ MOD の導入メモ・相性/競合・バージョン対応をひとまとめに
+        </p>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span
+          style={{
+            fontSize: 11.5,
+            color:
+              saveState === "error"
+                ? "#ffb3aa"
+                : saveState === "saved"
+                ? "var(--mc-accent)"
+                : "var(--mc-dim)",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            whiteSpace: "nowrap",
+          }}
+          title="localStorage への自動保存の状態"
+        >
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: 1,
+              background:
+                saveState === "error"
+                  ? "var(--mc-red)"
+                  : saveState === "saved"
+                  ? "var(--mc-accent)"
+                  : "var(--mc-dim)",
+              boxShadow: saveState === "saved" ? "0 0 6px var(--mc-accent)" : undefined,
+            }}
+          />
+          {saveState === "error" ? "保存失敗" : saveState === "saved" ? "保存しました" : "自動保存"}
+        </span>
+        <button className="mc-btn mc-btn-primary" onClick={onNew}>
+          ＋ MODメモを追加
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function StatsBar({ stats }: { stats: ReturnType<typeof useMemoStore>["stats"] }) {
+  return (
+    <div className="stat-grid">
+      <StatCard label="登録 MOD" value={stats.total} color="#e7e9ee" icon="book" />
+      <StatCard label="導入済み" value={stats.installed} color="#6ee86e" icon="grass-block" />
+      <StatCard label="お気に入り" value={stats.favorites} color="#f2c94c" icon="diamond" />
+      <StatCard
+        label="カテゴリ数"
+        value={Object.keys(stats.byCategory).length}
+        color="#4aa5e8"
+        icon="crafting-table"
+      />
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  color,
+  icon,
+}: {
+  label: string;
+  value: number;
+  color: string;
+  icon: string;
+}) {
+  return (
+    <div
+      className="mc-panel"
+      style={{
+        padding: "9px 12px",
+        display: "flex",
+        alignItems: "center",
+        gap: 9,
+        background: `linear-gradient(180deg, ${hexToRgba(color, 0.09)}, transparent), linear-gradient(180deg, var(--mc-panel-2), var(--mc-panel))`,
+      }}
+    >
+      <PixelIcon art={icon} size={22} />
+      <div>
+        <div
+          className="font-pixel"
+          style={{ fontSize: 19, lineHeight: 1.1, color, fontVariantNumeric: "tabular-nums" }}
+        >
+          {value}
+        </div>
+        <div style={{ fontSize: 10.5, color: "var(--mc-dim)", letterSpacing: "0.04em" }}>
+          {label}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FilterBar({
+  filters,
+  setFilters,
+  allVersions,
+  activeFilterCount,
+  resultCount,
+  total,
+  sort,
+  setSort,
+  view,
+  setView,
+  searchRef,
+  onExport,
+  onImport,
+  onReset,
+}: {
+  searchRef: React.RefObject<HTMLInputElement | null>;
+  filters: Filters;
+  setFilters: React.Dispatch<React.SetStateAction<Filters>>;
+  allVersions: string[];
+  activeFilterCount: number;
+  resultCount: number;
+  total: number;
+  sort: SortId;
+  setSort: (s: SortId) => void;
+  view: ViewId;
+  setView: (v: ViewId) => void;
+  onExport: () => void;
+  onImport: () => void;
+  onReset: () => void;
+}) {
+  return (
+    <div className="mc-panel" style={{ padding: 12, marginBottom: 14, display: "grid", gap: 10 }}>
+      {/* 検索 + ツールバー */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ position: "relative", flex: "1 1 240px", minWidth: 200 }}>
+          <span
+            style={{
+              position: "absolute",
+              left: 10,
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: "var(--mc-dim)",
+              fontSize: 13,
+              pointerEvents: "none",
+            }}
+          >
+            🔍
+          </span>
+          <input
+            ref={searchRef}
+            value={filters.q}
+            onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
+            placeholder="MOD名・ID・メモ・依存・競合を検索（例: optifine / 自動化）"
+            style={{ paddingLeft: 32, paddingRight: 30 }}
+            aria-label="MODを検索"
+          />
+          {filters.q && (
+            <button
+              onClick={() => setFilters((f) => ({ ...f, q: "" }))}
+              aria-label="検索をクリア"
+              style={{
+                position: "absolute",
+                right: 6,
+                top: "50%",
+                transform: "translateY(-50%)",
+                background: "none",
+                border: "none",
+                color: "var(--mc-dim)",
+                cursor: "pointer",
+                fontSize: 14,
+                padding: 2,
+              }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortId)}
+          style={{ width: "auto", fontSize: 12.5 }}
+          aria-label="並び替え"
+        >
+          <option value="updated">更新が新しい順</option>
+          <option value="name">名前順</option>
+          <option value="category">カテゴリ順</option>
+        </select>
+
+        <div style={{ display: "flex", gap: 4 }}>
+          <button
+            className={`mc-btn mc-btn-sm ${view === "grid" ? "mc-btn-primary" : ""}`}
+            onClick={() => setView("grid")}
+            aria-pressed={view === "grid"}
+            title="カード表示"
+          >
+            ▦
+          </button>
+          <button
+            className={`mc-btn mc-btn-sm ${view === "list" ? "mc-btn-primary" : ""}`}
+            onClick={() => setView("list")}
+            aria-pressed={view === "list"}
+            title="リスト表示"
+          >
+            ☰
+          </button>
+        </div>
+      </div>
+
+      {/* カテゴリ */}
+      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+        <button
+          className={`mc-btn mc-btn-sm ${filters.category === "all" ? "mc-btn-primary" : ""}`}
+          onClick={() => setFilters((f) => ({ ...f, category: "all" }))}
+        >
+          すべて
+        </button>
+        {MOD_CATEGORIES.map((c) => {
+          const on = filters.category === c.id;
+          return (
+            <button
+              key={c.id}
+              className="mc-btn mc-btn-sm"
+              onClick={() =>
+                setFilters((f) => ({ ...f, category: on ? "all" : (c.id as ModCategory) }))
+              }
+              aria-pressed={on}
+              title={c.description}
+              style={
+                on
+                  ? {
+                      background: c.color,
+                      borderColor: hexToRgba(c.color, 0.5),
+                      color: "#0b0d12",
+                    }
+                  : { color: "var(--mc-muted)" }
+              }
+            >
+              <PixelIcon art={CATEGORY_ICONS[c.id] ?? "cobblestone"} size={13} />
+              {c.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ローダー / バージョン / 切り替え */}
+      <div
+        style={{
+          display: "flex",
+          gap: 12,
+          flexWrap: "wrap",
+          alignItems: "center",
+          borderTop: "1px solid var(--mc-line-soft)",
+          paddingTop: 10,
+        }}
+      >
+        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+          <span style={{ fontSize: 11, color: "var(--mc-dim)", marginRight: 2 }}>ローダー</span>
+          <button
+            className={`mc-btn mc-btn-sm ${filters.loader === "all" ? "mc-btn-primary" : ""}`}
+            onClick={() => setFilters((f) => ({ ...f, loader: "all" }))}
+          >
+            全部
+          </button>
+          {LOADERS.map((l) => {
+            const on = filters.loader === l.id;
+            return (
+              <button
+                key={l.id}
+                className="mc-btn mc-btn-sm"
+                onClick={() =>
+                  setFilters((f) => ({ ...f, loader: on ? "all" : (l.id as LoaderId) }))
+                }
+                aria-pressed={on}
+                style={
+                  on
+                    ? { background: l.color, borderColor: hexToRgba(l.color, 0.5), color: "#0b0d12" }
+                    : { color: "var(--mc-muted)" }
+                }
+              >
+                {l.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+          <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>Ver.</span>
+          <select
+            value={filters.version}
+            onChange={(e) => setFilters((f) => ({ ...f, version: e.target.value }))}
+            style={{ width: "auto", fontSize: 12, fontFamily: "var(--font-pixel)" }}
+            aria-label="対応バージョン"
+          >
+            <option value="all">すべて</option>
+            {allVersions.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <label
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            fontSize: 12,
+            color: filters.installedOnly ? "var(--mc-accent)" : "var(--mc-muted)",
+            cursor: "pointer",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={filters.installedOnly}
+            onChange={(e) => setFilters((f) => ({ ...f, installedOnly: e.target.checked }))}
+            style={{ width: 14, height: 14, accentColor: "#6ee86e", padding: 0 }}
+          />
+          導入済みのみ
+        </label>
+
+        <label
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            fontSize: 12,
+            color: filters.favoritesOnly ? "var(--mc-gold)" : "var(--mc-muted)",
+            cursor: "pointer",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={filters.favoritesOnly}
+            onChange={(e) => setFilters((f) => ({ ...f, favoritesOnly: e.target.checked }))}
+            style={{ width: 14, height: 14, accentColor: "#f2c94c", padding: 0 }}
+          />
+          お気に入り
+        </label>
+
+        <div style={{ flex: 1 }} />
+
+        <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onExport} title="JSONで書き出す">
+            ↓ 書き出し
+          </button>
+          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onImport} title="JSONを読み込む">
+            ↑ 読み込み
+          </button>
+          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={onReset} title="サンプルに戻す">
+            ↺ リセット
+          </button>
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontSize: 12,
+          color: "var(--mc-dim)",
+          flexWrap: "wrap",
+        }}
+      >
+        <span>
+          <strong style={{ color: "var(--mc-text)" }}>{resultCount}</strong> / {total} 件
+        </span>
+        {activeFilterCount > 0 && (
+          <>
+            <span>· フィルタ {activeFilterCount} 個</span>
+            <button
+              className="mc-btn mc-btn-ghost mc-btn-sm"
+              onClick={() => setFilters((f) => ({ ...DEFAULT_FILTERS, q: f.q }))}
+              style={{ fontSize: 11 }}
+            >
+              クリア
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ModTable({
+  mods,
+  onOpen,
+  onToggleInstalled,
+  onToggleFavorite,
+}: {
+  mods: ModEntry[];
+  onOpen: (m: ModEntry) => void;
+  onToggleInstalled: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+}) {
+  return (
+    <div className="mc-panel" style={{ overflow: "hidden" }}>
+      <div
+        className="mc-scroll"
+        style={{ overflowX: "auto" }}
+      >
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5, minWidth: 720 }}>
+          <thead>
+            <tr style={{ background: "rgba(255,255,255,.03)" }}>
+              {["MOD", "カテゴリ", "ローダー", "対応Ver", "導入", ""].map((h) => (
+                <th
+                  key={h}
+                  style={{
+                    textAlign: "left",
+                    padding: "8px 10px",
+                    fontSize: 10.5,
+                    letterSpacing: "0.08em",
+                    color: "var(--mc-dim)",
+                    borderBottom: "1px solid var(--mc-line)",
+                    whiteSpace: "nowrap",
+                    fontWeight: 700,
+                  }}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {mods.map((m) => (
+              <tr
+                key={m.id}
+                onClick={() => onOpen(m)}
+                style={{ cursor: "pointer", borderBottom: "1px solid var(--mc-line-soft)" }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = "rgba(255,255,255,.03)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = "transparent";
+                }}
+              >
+                <td style={{ padding: "8px 10px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <PixelIcon art={CATEGORY_ICONS[m.category] ?? "cobblestone"} size={20} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, display: "flex", gap: 5, alignItems: "center" }}>
+                        {m.name}
+                        {m.favorite && <span style={{ color: "var(--mc-gold)" }}>★</span>}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 10.5,
+                          color: "var(--mc-dim)",
+                          fontFamily: "var(--font-pixel)",
+                        }}
+                      >
+                        {m.modId}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td style={{ padding: "8px 10px" }}>
+                  <CategoryChip id={m.category} />
+                </td>
+                <td style={{ padding: "8px 10px" }}>
+                  <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
+                    {m.loader.map((l) => (
+                      <LoaderChip key={l} id={l} small />
+                    ))}
+                  </div>
+                </td>
+                <td
+                  style={{
+                    padding: "8px 10px",
+                    fontFamily: "var(--font-pixel)",
+                    fontSize: 11,
+                    color: "var(--mc-muted)",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {m.mcVersions.slice(0, 2).join(", ") || "—"}
+                  {m.mcVersions.length > 2 ? ` +${m.mcVersions.length - 2}` : ""}
+                </td>
+                <td style={{ padding: "8px 10px" }}>
+                  <button
+                    className={`mc-btn mc-btn-sm ${m.installed ? "" : "mc-btn-ghost"}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleInstalled(m.id);
+                    }}
+                    style={{
+                      fontSize: 10.5,
+                      color: m.installed ? "var(--mc-accent)" : "var(--mc-dim)",
+                    }}
+                  >
+                    {m.installed ? "✓ 導入済" : "未導入"}
+                  </button>
+                </td>
+                <td style={{ padding: "8px 10px", textAlign: "right" }}>
+                  <button
+                    className="mc-btn mc-btn-ghost mc-btn-sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(m.id);
+                    }}
+                    aria-label="お気に入り"
+                    style={{ color: m.favorite ? "var(--mc-gold)" : "var(--mc-dim)" }}
+                  >
+                    {m.favorite ? "★" : "☆"}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ onNew, onRestore }: { onNew: () => void; onRestore: () => void }) {
+  return (
+    <div
+      className="mc-panel"
+      style={{ padding: "44px 24px", textAlign: "center", display: "grid", gap: 6, justifyItems: "center" }}
+    >
+      <PixelIcon art="crafting-table" size={56} />
+      <h2 className="font-pixel" style={{ margin: "10px 0 0", fontSize: 19 }}>
+        まだ MOD メモがありません
+      </h2>
+      <p style={{ margin: 0, maxWidth: 420, fontSize: 13, color: "var(--mc-muted)" }}>
+        導入した MOD、依存関係、競合、設定値をここに残しておけば、次の MOD 構成を作るときに迷いません。
+      </p>
+      <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", justifyContent: "center" }}>
+        <button className="mc-btn mc-btn-primary" onClick={onNew}>
+          ＋ 最初の MOD を追加
+        </button>
+        <button className="mc-btn" onClick={onRestore}>
+          サンプルを読み込む
+        </button>
+      </div>
+    </div>
+  );
+}

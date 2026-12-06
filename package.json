@@ -1,0 +1,25 @@
+{
+  "name": "minecraft-memo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "マイクラ専用メモサイト — Minecraft の素材・レシピ・攻略メモをブラウザに保存できる個人用ノート",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@fontsource/dotgothic16": "^5.3.1",
+    "@fontsource/zen-kaku-gothic-new": "^5.3.1",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  }
+}

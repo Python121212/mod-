@@ -1,0 +1,368 @@
+:root {
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
+  --font-pixel: "DotGothic16", "Zen Kaku Gothic New", monospace;
+  --mc-bg: #0f1116;
+  --mc-bg-soft: #171a22;
+  --mc-panel: #1d212b;
+  --mc-panel-2: #232835;
+  --mc-line: #2f3543;
+  --mc-line-soft: #262b37;
+  --mc-text: #e7e9ee;
+  --mc-muted: #9aa3b2;
+  --mc-dim: #6f7889;
+  --mc-accent: #6ee86e;
+  --mc-accent-deep: #3aa03a;
+  --mc-gold: #f2c94c;
+  --mc-red: #e0503f;
+  --mc-blue: #4aa5e8;
+  --mc-purple: #b06fe8;
+  --mc-radius: 4px;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(110, 232, 110, 0.07), transparent 60%),
+    radial-gradient(900px 500px at 90% 0%, rgba(74, 165, 232, 0.07), transparent 55%),
+    var(--mc-bg);
+  color: var(--mc-text);
+  font-family: var(--font-body), "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", Meiryo, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* マイクラっぽいドット背景 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.5;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+::selection {
+  background: rgba(110, 232, 110, 0.3);
+}
+
+a {
+  color: var(--mc-blue);
+  text-decoration: none;
+  word-break: break-all;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--mc-text);
+  background: var(--mc-bg-soft);
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-radius);
+  padding: 8px 10px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--mc-dim);
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--mc-accent-deep);
+  box-shadow: 0 0 0 3px rgba(110, 232, 110, 0.13);
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.7;
+}
+
+/* ---------- フォント ---------- */
+.font-pixel {
+  font-family: var(--font-pixel), "DotGothic16", monospace;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 共通パーツ ---------- */
+.mc-panel {
+  background: linear-gradient(180deg, var(--mc-panel-2), var(--mc-panel));
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-radius);
+  box-shadow: var(--shadow);
+}
+
+.mc-inset {
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--mc-line-soft);
+  border-radius: var(--mc-radius);
+}
+
+/* マイクラのボタン風：下辺を太くしたベベル */
+.mc-btn {
+  --btn-bg: #2b3140;
+  --btn-bg-hi: #353d4e;
+  --btn-edge: #1b1f29;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(180deg, var(--btn-bg-hi) 0%, var(--btn-bg) 55%);
+  border: 1px solid #0c0e13;
+  border-bottom-width: 3px;
+  border-bottom-color: var(--btn-edge);
+  border-radius: var(--mc-radius);
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  transition: filter 0.12s ease, transform 0.06s ease;
+  white-space: nowrap;
+}
+.mc-btn:hover {
+  filter: brightness(1.18);
+}
+.mc-btn:active {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
+}
+.mc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.mc-btn-primary {
+  --btn-bg: #3c9e3c;
+  --btn-bg-hi: #55c455;
+  --btn-edge: #245f24;
+  color: #06140a;
+}
+.mc-btn-gold {
+  --btn-bg: #c9a534;
+  --btn-bg-hi: #ecc955;
+  --btn-edge: #7d6519;
+  color: #1c1602;
+}
+.mc-btn-danger {
+  --btn-bg: #a8342a;
+  --btn-bg-hi: #cf4838;
+  --btn-edge: #651d16;
+  color: #ffe9e6;
+}
+.mc-btn-ghost {
+  --btn-bg: transparent;
+  --btn-bg-hi: rgba(255, 255, 255, 0.05);
+  --btn-edge: transparent;
+  border: 1px solid var(--mc-line);
+  border-bottom-width: 2px;
+  color: var(--mc-muted);
+}
+.mc-btn-ghost:hover {
+  color: var(--mc-text);
+}
+.mc-btn-sm {
+  padding: 4px 9px;
+  font-size: 12px;
+  border-bottom-width: 2px;
+}
+.mc-btn-sm:active {
+  border-bottom-width: 1px;
+}
+
+.mc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.7;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.mc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #3a4150 transparent;
+}
+.mc-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.mc-scroll::-webkit-scrollbar-thumb {
+  background: #3a4150;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 8px;
+}
+.mc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.fade-in {
+  animation: fadeIn 0.22s ease both;
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pop-in {
+  animation: popIn 0.16s ease-out both;
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- レスポンシブ ---------- */
+.form-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.filter-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(288px, 1fr));
+  gap: 12px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 0 16px;
+  flex-wrap: wrap;
+}
+
+.kbd {
+  display: inline-block;
+  font-family: var(--font-pixel);
+  font-size: 10.5px;
+  line-height: 1.4;
+  padding: 0 5px;
+  border: 1px solid var(--mc-line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  color: var(--mc-muted);
+  background: rgba(255, 255, 255, 0.04);
+  vertical-align: middle;
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 13.5px;
+  }
+  .form-2col {
+    grid-template-columns: 1fr;
+  }
+  .app-header {
+    padding: 16px 0 12px;
+    gap: 10px;
+  }
+  .app-header h1 {
+    font-size: 22px !important;
+  }
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+  .stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hide-mobile {
+    display: none !important;
+  }
+  .filter-tools {
+    justify-content: stretch;
+  }
+}
+
+@media (max-width: 900px) {
+  .hide-tablet {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

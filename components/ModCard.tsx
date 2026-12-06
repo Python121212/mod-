@@ -1,0 +1,196 @@
+"use client";
+
+import { CATEGORY_ICONS } from "@/lib/pixelarts";
+import { categoryMeta, LOADERS, type LoaderId, type ModEntry } from "@/lib/types";
+import { hexToRgba } from "@/lib/utils";
+import { TimeAgo } from "./TimeAgo";
+import { PixelIcon } from "./PixelIcon";
+import { CategoryChip, LoaderChip } from "./Chips";
+
+type Props = {
+  mod: ModEntry;
+  onOpen: (id: string) => void;
+  onToggleInstalled: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  query?: string;
+};
+
+function highlight(text: string, q?: string) {
+  if (!q) return text;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark
+        style={{
+          background: "rgba(242, 201, 76, 0.28)",
+          color: "#ffe9a0",
+          borderRadius: 2,
+          padding: "0 1px",
+        }}
+      >
+        {text.slice(idx, idx + q.length)}
+      </mark>
+      {text.slice(idx + q.length)}
+    </>
+  );
+}
+
+export function ModCard({ mod, onOpen, onToggleInstalled, onToggleFavorite, query }: Props) {
+  const cat = categoryMeta(mod.category);
+  return (
+    <article
+      className="mc-panel fade-in"
+      style={{
+        padding: 12,
+        display: "flex",
+        flexDirection: "column",
+        gap: 8,
+        position: "relative",
+        borderLeft: `3px solid ${mod.installed ? cat.color : "var(--mc-line)"}`,
+        opacity: mod.installed ? 1 : 0.94,
+        cursor: "pointer",
+      }}
+      onClick={() => onOpen(mod.id)}
+    >
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+        <div
+          className="mc-inset"
+          style={{
+            padding: 6,
+            display: "grid",
+            placeItems: "center",
+            background: hexToRgba(cat.color, 0.1),
+            borderColor: hexToRgba(cat.color, 0.25),
+          }}
+        >
+          <PixelIcon art={CATEGORY_ICONS[mod.category] ?? "cobblestone"} size={28} />
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
+            <h3
+              className="font-pixel"
+              style={{ margin: 0, fontSize: 15, lineHeight: 1.3, letterSpacing: "0.01em" }}
+            >
+              {highlight(mod.name, query)}
+            </h3>
+            <code style={{ fontSize: 11, color: "var(--mc-dim)" }}>
+              {highlight(mod.modId, query)}
+            </code>
+            {mod.installed && (
+              <span
+                className="mc-chip"
+                style={{
+                  color: "#06140a",
+                  background: "#6ee86e",
+                  fontSize: 10,
+                  padding: "0 5px",
+                }}
+              >
+                ✓ 導入済み
+              </span>
+            )}
+          </div>
+          <p
+            style={{
+              margin: "4px 0 0",
+              fontSize: 12.5,
+              color: "var(--mc-muted)",
+              lineHeight: 1.55,
+            }}
+            className="line-clamp-2"
+          >
+            {mod.summary || "（説明なし）"}
+          </p>
+        </div>
+
+        <button
+          className="mc-btn mc-btn-ghost mc-btn-sm"
+          title={mod.favorite ? "お気に入り解除" : "お気に入り"}
+          aria-label={mod.favorite ? "お気に入り解除" : "お気に入り"}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleFavorite(mod.id);
+          }}
+          style={{
+            padding: "2px 5px",
+            fontSize: 14,
+            lineHeight: 1,
+            color: mod.favorite ? "var(--mc-gold)" : "var(--mc-dim)",
+            filter: mod.favorite ? "drop-shadow(0 0 4px rgba(242,201,76,.5))" : undefined,
+          }}
+        >
+          {mod.favorite ? "★" : "☆"}
+        </button>
+      </div>
+
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+        <CategoryChip id={mod.category} />
+        {mod.loader.slice(0, 3).map((l) => (
+          <LoaderChip key={l} id={l as LoaderId} small />
+        ))}
+        {mod.loader.length > 3 && (
+          <span className="mc-chip" style={{ color: "var(--mc-dim)", fontSize: 10 }}>
+            +{mod.loader.length - 3}
+          </span>
+        )}
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          gap: 6,
+          alignItems: "center",
+          justifyContent: "space-between",
+          borderTop: "1px solid var(--mc-line-soft)",
+          paddingTop: 8,
+          marginTop: "auto",
+        }}
+      >
+        <div style={{ display: "flex", gap: 3, flexWrap: "wrap", minWidth: 0 }}>
+          {mod.mcVersions.slice(0, 2).map((v) => (
+            <span
+              key={v}
+              style={{
+                fontFamily: "var(--font-pixel)",
+                fontSize: 10.5,
+                color: "var(--mc-dim)",
+                background: "rgba(255,255,255,0.04)",
+                border: "1px solid var(--mc-line-soft)",
+                padding: "0 4px",
+                borderRadius: 2,
+              }}
+            >
+              {v}
+            </span>
+          ))}
+          {mod.mcVersions.length > 2 && (
+            <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>
+              +{mod.mcVersions.length - 2}
+            </span>
+          )}
+          <span style={{ fontSize: 10.5, color: "var(--mc-dim)", marginLeft: 4 }}>
+            <TimeAgo iso={mod.updatedAt} />
+          </span>
+        </div>
+
+        <div style={{ display: "flex", gap: 4 }}>
+          <button
+            className={`mc-btn mc-btn-sm ${mod.installed ? "" : "mc-btn-primary"}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleInstalled(mod.id);
+            }}
+            style={{ fontSize: 11 }}
+          >
+            {mod.installed ? "導入済" : "導入する"}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export { LOADERS };
