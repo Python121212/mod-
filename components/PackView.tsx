@@ -15,6 +15,8 @@ import { PixelIcon } from "./PixelIcon";
 import { PackAddSearch } from "./PackAddSearch";
 import { PackDownload } from "./PackDownload";
 import { guessPackSide } from "@/lib/autoSide";
+import { useCompatibleAutoAdd } from "./useCompatibleAutoAdd";
+import { CompatSuggestPanel } from "./CompatSuggestPanel";
 import { detectProvider } from "./ModCard";
 
 const SIDE_COLOR: Record<PackSide, string> = {
@@ -35,6 +37,10 @@ type Props = {
   onSetRequired: (memoModId: string, required: boolean) => void;
   /** 検索から新規MODを追加（メモ保存 + パック追加） */
   onAddFromSearch: (entry: ModEntry, side: PackSide) => void;
+  /** 互換MODの自動追加でメモ保存だけ行う（パック追加は後で） */
+  onSaveMod: (entry: ModEntry) => void;
+  /** 画面右下のトースト */
+  onNotify?: (msg: string) => void;
 };
 
 type Layout = "columns" | "table";
@@ -50,6 +56,8 @@ export function PackView({
   onSetSide,
   onSetRequired,
   onAddFromSearch,
+  onSaveMod,
+  onNotify,
 }: Props) {
   const [tab, setTab] = useState<PackSide | "all">("all");
   const [layout, setLayout] = useState<Layout>("columns");
@@ -58,6 +66,18 @@ export function PackView({
   const [showSearch, setShowSearch] = useState(false);
   const [showDownload, setShowDownload] = useState(false);
   const [editMeta, setEditMeta] = useState(false);
+  const [showCompat, setShowCompat] = useState(false);
+
+  /* 互換MODの自動追加（既存MODの依存・相性から候補を集める） */
+  const compat = useCompatibleAutoAdd({
+    pack,
+    mods,
+    store: {
+      upsertMod: onSaveMod,
+      addModToPack: (_packId, memoModId, side) => onAddModToPack(memoModId, side ?? "both"),
+    },
+    onNotify,
+  });
 
   const modMap = useMemo(() => new Map(mods.map((m) => [m.id, m])), [mods]);
 
@@ -354,10 +374,48 @@ export function PackView({
           >
             <PixelIcon art="magnifier" size={13} /> 検索して追加
           </button>
-          <button className="mc-btn mc-btn-sm" onClick={() => setShowAdd((v) => !v)}>
+          <button
+            className="mc-btn mc-btn-sm"
+            onClick={() => setShowAdd((v) => !v)}
+          >
             {showAdd ? "閉じる" : "メモから追加"}
           </button>
+          <button
+            className="mc-btn mc-btn-sm"
+            onClick={() => {
+              setShowCompat(true);
+              void compat.scan();
+            }}
+            disabled={compat.busy || packMods.length === 0}
+            title="既存のMODの必須依存と相性MODを調べて、パックに足りないものを追加します"
+          >
+            {compat.busy ? compat.progress || "確認中…" : "互換MODを自動追加"}
+          </button>
         </div>
+
+        {/* 互換MODの自動追加 */}
+        {showCompat && (
+          <div style={{ padding: "10px 14px 0" }}>
+            {compat.plan ? (
+              <CompatSuggestPanel
+                plan={compat.plan}
+                busy={compat.busy}
+                progress={compat.progress}
+                onApply={(chosen) => void compat.apply(chosen)}
+                onClose={() => {
+                  compat.clear();
+                  setShowCompat(false);
+                }}
+              />
+            ) : (
+              compat.busy && (
+                <div className="mc-inset" style={{ padding: 10, fontSize: 12 }}>
+                  {compat.progress || "既存MODの依存を確認しています…"}
+                </div>
+              )
+            )}
+          </div>
+        )}
 
         {/* MOD追加パネル */}
         {showAdd && (

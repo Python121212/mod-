@@ -37,6 +37,7 @@ import { ProviderToggle, providerChoiceLabel } from "./ProviderToggle";
 import { DepTree, type DepNode } from "./DepTree";
 import { ModGallery } from "../ModGallery";
 import { TranslateBlock } from "../TranslateBlock";
+import { useAutoTranslateJa } from "../useAutoTranslateJa";
 
 const LOADER_OPTIONS = [
   { id: "any", ja: "すべて", en: "All" },
@@ -82,6 +83,8 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
   const [detailError, setDetailError] = useState<string | null>(null);
   const [imported, setImported] = useState<string[]>([]);
   const [cfIdInput, setCfIdInput] = useState("");
+  /** 説明文の自動翻訳（日本語表示のとき既定ON。英語が読みたい人はOFFにできる） */
+  const [autoTranslate, setAutoTranslate] = useState(true);
   const [cfIdLoading, setCfIdLoading] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -276,10 +279,15 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
     [existingIds]
   );
 
-  if (!open) return null;
-
   const hits = result?.hits ?? [];
   const total = result?.total ?? 0;
+
+  /* 一覧の説明文も日本語に（画面に出ている分だけ、少しずつ） */
+  const ja = locale === "ja";
+  const hitTexts = useMemo(() => hits.map((h) => h.description).filter(Boolean), [hits]);
+  const auto = useAutoTranslateJa(hitTexts, open && ja && autoTranslate);
+
+  if (!open) return null;
 
   return (
     <div
@@ -334,6 +342,22 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
               {t("search.subtitle")}
             </p>
           </div>
+
+          {ja && (
+            <button
+              className={`mc-btn mc-btn-sm ${autoTranslate ? "mc-btn-primary" : ""}`}
+              onClick={() => setAutoTranslate((v) => !v)}
+              aria-pressed={autoTranslate}
+              title={
+                autoTranslate
+                  ? "説明文を自動で日本語に翻訳しています（クリックで原文のまま表示）"
+                  : "説明文を英語のまま表示しています（クリックで日本語に翻訳）"
+              }
+              style={{ fontSize: 11, whiteSpace: "nowrap" }}
+            >
+              {autoTranslate ? "訳 日本語" : "訳 原文"}
+            </button>
+          )}
 
           <ProviderToggle
             value={provider}
@@ -827,7 +851,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
                       style={{ fontSize: 12.5, lineHeight: 1.55, color: "var(--mc-muted)", marginTop: 3 }}
                       className="line-clamp-2"
                     >
-                      {hit.description}
+                      {ja && autoTranslate ? auto.get(hit.description) ?? hit.description : hit.description}
                     </div>
                     <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 6, alignItems: "center" }}>
                       <span
@@ -949,6 +973,7 @@ export function ModSearch({ open, onClose, onImport, existingIds, initialQuery }
             {selected && detail && (
               <DetailPanel
                 detail={detail}
+                autoTranslate={autoTranslate}
                 onImport={(entry, extra) => {
                   onImport(entry);
                   extra.forEach((e) => onImport(e));
@@ -1063,14 +1088,60 @@ function SkeletonDetail() {
   );
 }
 
+/**
+ * 詳細画面の短い説明文。日本語表示では自動で翻訳し、原文とも切り替えられる。
+ * 翻訳がまだ／失敗したときは原文を出す（空欄にしない）。
+ */
+function DetailSummary({
+  text,
+  ja,
+  autoTranslate,
+}: {
+  text: string;
+  ja: boolean;
+  autoTranslate: boolean;
+}) {
+  const [showSource, setShowSource] = useState(false);
+  const auto = useAutoTranslateJa([text], ja && autoTranslate);
+  const translated = auto.get(text);
+
+  return (
+    <div style={{ display: "grid", gap: 4 }}>
+      <p style={{ margin: 0, fontSize: 13.5, color: "var(--mc-muted)", lineHeight: 1.75 }}>
+        {ja && autoTranslate && !showSource ? translated ?? text : text}
+      </p>
+      {ja && autoTranslate && (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="mc-seg" role="group" aria-label="表示言語">
+            <button className="mc-seg-btn" aria-pressed={showSource} onClick={() => setShowSource(true)}>
+              原文
+            </button>
+            <button className="mc-seg-btn" aria-pressed={!showSource} onClick={() => setShowSource(false)}>
+              日本語訳
+            </button>
+          </div>
+          {!translated && !showSource && (
+            <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>翻訳しています…</span>
+          )}
+          {translated && !showSource && (
+            <span style={{ fontSize: 10.5, color: "var(--mc-dim)" }}>自動翻訳</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DetailPanel({
   detail,
   onImport,
   imported,
+  autoTranslate,
 }: {
   detail: ApiModDetail;
   onImport: (entry: ModEntry, extra: ModEntry[]) => void;
   imported: boolean;
+  autoTranslate: boolean;
 }) {
   const [category, setCategory] = useState<ModCategory>(guessCategory(detail.categories));
   const [installed, setInstalled] = useState(false);
@@ -1220,9 +1291,16 @@ ${dd?.description ?? ""}`.trim(),
         </div>
       </div>
 
-      <p style={{ margin: 0, fontSize: 13.5, color: "var(--mc-muted)", lineHeight: 1.75 }}>
-        {detail.description}
-      </p>
+      <DetailSummary text={detail.description} ja={ja} autoTranslate={autoTranslate} />
+
+      {/* 画像と詳しい説明文は概要のすぐ下に置く（スクロールしないと見えないと気づけない） */}
+      {(detail.gallery?.length ?? 0) > 0 && (
+        <ModGallery images={detail.gallery} title={detail.title} ja={ja} />
+      )}
+
+      {detail.bodyText && (
+        <TranslateBlock text={detail.bodyText} ja={ja} maxHeight={300} />
+      )}
 
       <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
         {detail.categories.slice(0, 8).map((c) => (
@@ -1292,14 +1370,6 @@ ${dd?.description ?? ""}`.trim(),
       {/* バージョン一覧（絞り込み付き） */}
       {detail.versions.length > 0 && (
         <VersionList versions={detail.versions} />
-      )}
-
-      {(detail.gallery?.length ?? 0) > 0 && (
-        <ModGallery images={detail.gallery} title={detail.title} ja={ja} />
-      )}
-
-      {detail.bodyText && (
-        <TranslateBlock text={detail.bodyText} ja={ja} maxHeight={240} sourceFirst />
       )}
 
       {/* 取り込み設定 */}

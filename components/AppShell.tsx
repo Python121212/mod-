@@ -751,6 +751,16 @@ export function AppShell() {
           onSetRequired={(memoModId, required) =>
             store.setPackModRequired(openPack.id, memoModId, required)
           }
+          onSaveMod={(entry) => {
+            /* 互換MOD自動追加：メモに保存（既存メモがあれば ID を保つ） */
+            const existing = data.mods.find(
+              (m) => m.modId.toLowerCase() === entry.modId.toLowerCase()
+            );
+            store.upsertMod(
+              existing ? { ...entry, id: existing.id, createdAt: existing.createdAt } : entry
+            );
+          }}
+          onNotify={showToast}
           onAddFromSearch={(entry, side) => {
             /* 検索から追加：メモにも保存し、そのままパックへ入れる */
             const existingMod = data.mods.find(

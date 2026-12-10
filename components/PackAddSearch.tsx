@@ -26,9 +26,11 @@ import { fetchRandomMods } from "@/lib/api/client";
 import { CATEGORY_ICONS } from "@/lib/pixelarts";
 import { guessPackSide, AUTO_SIDE_LABEL, type SideGuess } from "@/lib/autoSide";
 import { hexToRgba } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 import { PixelIcon } from "./PixelIcon";
 import { ProviderBadge, PROVIDER_META } from "./curseforge/ProviderBadge";
 import { ProviderToggle } from "./curseforge/ProviderToggle";
+import { useAutoTranslateJa } from "./useAutoTranslateJa";
 
 const SIDE_COLOR: Record<PackSide, string> = {
   client: "#4aa5e8",
@@ -82,6 +84,8 @@ export function PackAddSearch({
   packLoader = "",
   packName = "",
 }: Props) {
+  const { locale } = useI18n();
+  const ja = locale === "ja";
   const [provider, setProvider] = useState<ProviderChoice>("both");
   const [q, setQ] = useState("");
   const [loader, setLoader] = useState("any");
@@ -427,10 +431,14 @@ export function PackAddSearch({
     });
   };
 
-  if (!open) return null;
-
   /* ランダム探索中は検索結果の代わりに抽選結果を並べる（行の描画は共通） */
   const hits = randomMode ? randomHits : (result?.hits ?? []);
+  const autoJa = useAutoTranslateJa(
+    hits.map((h) => h.description).filter(Boolean),
+    open && ja
+  );
+
+  if (!open) return null;
   const cfReady = status?.curseforge.configured ?? false;
 
   return (
@@ -1138,7 +1146,7 @@ export function PackAddSearch({
                     )}
                   </div>
                   <div style={{ fontSize: 11.5, color: "var(--mc-muted)", marginTop: 1 }} className="line-clamp-1">
-                    {hit.description}
+                    {ja ? autoJa.get(hit.description) ?? hit.description : hit.description}
                   </div>
                   <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 3, alignItems: "center" }}>
                     <span style={{ fontSize: 10.5, color: "var(--mc-accent-deep)", fontWeight: 700 }}>

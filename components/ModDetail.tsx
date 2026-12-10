@@ -5,6 +5,7 @@ import { fetchModDetail } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n";
 import { ModGallery } from "./ModGallery";
 import { TranslateBlock } from "./TranslateBlock";
+import { useAutoTranslateJa } from "./useAutoTranslateJa";
 import { CATEGORY_ICONS } from "@/lib/pixelarts";
 import { categoryMeta, loaderMeta, type ModEntry } from "@/lib/types";
 import { formatDate, hexToRgba } from "@/lib/utils";
@@ -142,6 +143,8 @@ export function ModDetail({
     return () => ctrl.abort();
   }, [provider, remoteKey]);
 
+  const summaryJa = useAutoTranslateJa(mod?.summary ? [mod.summary] : [], ja);
+
   if (!mod) return null;
   const cat = categoryMeta(mod.category);
   const info = remote && remote.key === remoteKey ? remote : null;
@@ -227,7 +230,7 @@ export function ModDetail({
                 })()}
               </div>
               <p style={{ margin: "4px 0 8px", fontSize: 13, color: "var(--mc-muted)" }}>
-                {mod.summary || "（説明なし）"}
+                {(ja ? summaryJa.get(mod.summary) : null) || mod.summary || "（説明なし）"}
               </p>
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                 <CategoryChip id={mod.category} />
