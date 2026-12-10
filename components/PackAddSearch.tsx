@@ -109,6 +109,8 @@ export function PackAddSearch({
   const [warnings, setWarnings] = useState<ProviderWarning[]>([]);
   /** ランダム探索で既に出した slug（次の抽選で避ける） */
   const randomSeenRef = useRef<string[]>([]);
+  /** 開いた直後に出す「人気のMOD」を取得済みか（検索語なしでも一覧が出る） */
+  const [browseLoaded, setBrowseLoaded] = useState(false);
   const [suggestions, setSuggestions] = useState<
     { provider: ApiProvider; id: string; slug: string; title: string; iconUrl: string | null; downloads: number; loaders: string[] }[]
   >([]);
@@ -166,21 +168,25 @@ export function PackAddSearch({
       reqRef.current = ctrl;
       setLoading(true);
       setError(null);
+      const query = queryOverride ?? q;
       try {
         const res = await searchMods({
-          q: queryOverride ?? q,
+          q: query,
+          /* 検索語なし＝人気順で一覧を出す（配布元は空クエリで人気MODを返す） */
+          sort: query.trim() ? sort : "downloads",
           provider,
           loader: effLoader,
           version: effVersion,
-          sort,
           offset: 0,
           limit: 24,
           signal: ctrl.signal,
         });
         setResult(res);
         setWarnings(res.warnings ?? []);
+        if (!query.trim()) setBrowseLoaded(true);
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
+        if (!query.trim()) setBrowseLoaded(true); /* 失敗しても再試行ループにしない */
         setError({
           message: (err as ClientApiError).message ?? "検索に失敗しました",
           code: (err as ClientApiError).code,
@@ -210,6 +216,7 @@ export function PackAddSearch({
     setRandomHits([]);
     setRandomCat("any");
     setRandomError(null);
+    setBrowseLoaded(false);
     randomSeenRef.current = [];
     /* パック条件があれば「パックに合わせる」を既定 ON にし、
        ドロップダウンもその値に同期させて画面と実検索を一致させる */
@@ -240,12 +247,31 @@ export function PackAddSearch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [condKey, open]);
 
-  /* プロバイダ切替時は結果だけクリア（検索語は残す） */
+  /* 開いた直後（と条件変更時）に「人気のMOD」を出す。
+     検索語を入れなくても候補が見えるので、パックに何を足すか決めやすい。 */
+  useEffect(() => {
+    if (!open) return;
+    if (browseLoaded) return;
+    if (q.trim()) return;
+    setBrowseLoaded(true);
+    void runSearch("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, browseLoaded, q]);
+
+  /* プロバイダ切替時は結果だけクリア（検索語は残す）
+     検索語なしで一覧を出していたなら、切り替えた配布元で出し直す */
+  const providerMounted = useRef(false);
   useEffect(() => {
     setResult(null);
     setError(null);
     setSuggestions([]);
     setRandomHits([]);
+    if (!providerMounted.current) {
+      providerMounted.current = true;
+      return;
+    }
+    if (open && browseLoaded && !q.trim()) void runSearch("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [provider]);
 
   /* Esc で閉じる（補完が開いていれば先に補完だけ閉じる） */
@@ -519,6 +545,7 @@ export function PackAddSearch({
                     setLoader(on && packLoader ? packLoader : "any");
                     setVersion(on && packVersion ? packVersion : "any");
                     setResult(null);
+                    void runSearch(q);
                   }}
                 />
                 <strong>このパックの条件だけで探す</strong>
@@ -532,6 +559,7 @@ export function PackAddSearch({
                   setVersion(v);
                   setMatchPack(false);
                   setResult(null);
+                  void runSearch(q);
                 }}
                 aria-label="検索するMCバージョン"
                 style={{ width: "auto", fontSize: 12, padding: "2px 6px" }}
@@ -553,6 +581,7 @@ export function PackAddSearch({
                   setLoader(e.target.value);
                   setMatchPack(false);
                   setResult(null);
+                  void runSearch(q);
                 }}
                 aria-label="検索するローダー"
                 style={{ width: "auto", fontSize: 12, padding: "2px 6px" }}
@@ -720,6 +749,8 @@ export function PackAddSearch({
                       setQ("");
                       setSuggestions([]);
                       inputRef.current?.focus();
+                      /* 検索前の「人気のMOD」一覧に戻す */
+                      void runSearch("");
                     }}
                     aria-label="入力をクリア"
                     style={{
@@ -862,10 +893,15 @@ export function PackAddSearch({
             {/* 並び順は名前検索のときだけ（ランダム結果には効かないので隠す） */}
             {!randomMode && (
               <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
+                value={q.trim() ? sort : "downloads"}
+                onChange={(e) => {
+                  setSort(e.target.value);
+                  /* 並び順を変えたら今の一覧をその順で出し直す */
+                  if (result) void runSearch(q);
+                }}
                 style={{ width: "auto", fontSize: 12, padding: "3px 8px" }}
                 aria-label="並び順"
+                title={q.trim() ? undefined : "検索語が無いときは人気順で表示します"}
               >
                 {SORT_OPTIONS.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -876,7 +912,7 @@ export function PackAddSearch({
             )}
           </div>
 
-          {!q && !result && !randomMode && (
+          {!q && !randomMode && (
             <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
               <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>よく検索される:</span>
               {QUICK.map((qq) => (
@@ -973,10 +1009,10 @@ export function PackAddSearch({
             <div style={{ padding: "32px 18px", textAlign: "center", color: "var(--mc-dim)", display: "grid", gap: 6, justifyItems: "center" }}>
               <PixelIcon art="crafting-table" size={38} />
               <p style={{ margin: "6px 0 0", fontSize: 12.5 }}>
-                MOD名を検索すると、ここから直接パックに追加できます
+                人気のMODを読み込んでいます…
               </p>
               <p style={{ margin: 0, fontSize: 11 }}>
-                メモに無いMODでもOK — 自動でMODメモにも保存されます
+                出てこないときは MOD名で検索してください
               </p>
             </div>
           )}
@@ -1181,7 +1217,9 @@ export function PackAddSearch({
 
           {!loading && !randomMode && result && hits.length > 0 && (
             <div style={{ textAlign: "center", fontSize: 10.5, color: "var(--mc-dim)", padding: "6px 0" }}>
-              全 {result.total.toLocaleString()} 件中 {hits.length} 件表示（キーワードを変えて絞り込めます）
+              {q.trim()
+                ? `全 ${result.total.toLocaleString()} 件中 ${hits.length} 件表示（キーワードを変えて絞り込めます）`
+                : `人気のMOD ${hits.length} 件（MOD名で検索すると絞り込めます）`}
             </div>
           )}
 

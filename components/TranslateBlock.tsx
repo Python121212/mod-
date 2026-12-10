@@ -83,7 +83,8 @@ export function TranslateBlock({ text, ja, startOpen = false, maxHeight = 220, s
 
   useEffect(() => () => ctrlRef.current?.abort(), []);
 
-  const body = showTranslated && ja ? (translated ?? (loading ? "" : text)) : text;
+  /* 訳がまだ無い／失敗したときは原文を出す（空欄にしない） */
+  const body = showTranslated && ja ? (translated && translated.trim() ? translated : text) : text;
 
   return (
     <div>
@@ -124,8 +125,19 @@ export function TranslateBlock({ text, ja, startOpen = false, maxHeight = 220, s
           </span>
         )}
         {ja && showTranslated && error && (
-          <span style={{ fontSize: 11, color: "#ffb3a8" }}>
+          <span style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 11, color: "#ffb3a8" }}>
             {ja ? "翻訳できませんでした（原文を表示中）" : "Translation failed (showing source)"}
+            <button
+              className="mc-btn mc-btn-sm mc-btn-ghost"
+              style={{ fontSize: 10.5, padding: "1px 6px" }}
+              onClick={() => {
+                setError(null);
+                setTranslated(null);
+                void doTranslate();
+              }}
+            >
+              {ja ? "再試行" : "Retry"}
+            </button>
           </span>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { finalizeTranslation, protectTerms } from "@/lib/translate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,9 @@ export const dynamic = "force-dynamic";
  *
  *  1. Google 翻訳（非公式エンドポイント・キー不要）
  *  2. MyMemory（キー不要・回数制限あり）
+ *
+ * MOD名・ローダー名などの固有名詞は訳すと別の意味になる（Sodium→ナトリウム）ので、
+ * 送信前に [[1]] 形式に置き換えて保護し、訳文で元の表記に戻す（lib/translate.ts）。
  *
  * 失敗したときはエラーを返し、UI 側は原文のまま表示する（アプリは壊れない）。
  */
@@ -122,11 +126,22 @@ export async function GET(request: Request) {
   const providers = only ? PROVIDERS.filter((p) => p.id === only) : PROVIDERS;
   const errors: string[] = [];
 
+  /* 固有名詞を翻訳させないよう保護する（日本語→他言語のときは対象外） */
+  const guard = to === "ja" ? protectTerms(text) : { text, terms: [] as string[] };
+
   for (const p of providers) {
     try {
-      const out = await p.run(text, from, to);
+      const out = await p.run(guard.text, from, to);
+      /* 訳文から元の固有名詞へ戻し、直訳くさい言い回しを整える。
+         訳が明らかに失敗していたら、このエンジンは失敗扱いにして次のエンジンを試す
+         （未翻訳の英語をそのまま見せるより、別のエンジンの結果の方がまし） */
+      const finalText = to === "ja" ? finalizeTranslation(text, out.text, guard.terms) : out.text;
+      if (!finalText.trim()) {
+        errors.push(`${p.id}: untranslated`);
+        continue;
+      }
       return NextResponse.json(
-        { text: out.text, from: out.from, to, engine: p.id, cached: false },
+        { text: finalText, from: out.from, to, engine: p.id, cached: false },
         {
           headers: {
             /* 同じ説明文を何度も翻訳しないよう CDN に少しだけ持たせる */
