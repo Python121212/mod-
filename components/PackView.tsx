@@ -389,7 +389,7 @@ export function PackView({
             disabled={compat.busy || packMods.length === 0}
             title="既存のMODの必須依存と相性MODを調べて、パックに足りないものを追加します"
           >
-            {compat.busy ? compat.progress || "確認中…" : "互換MODを自動追加"}
+            {compat.busy ? "確認中…" : "互換MODを自動追加"}
           </button>
         </div>
 
