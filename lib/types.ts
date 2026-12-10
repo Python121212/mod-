@@ -30,6 +30,17 @@ export type ModEntry = {
   loader: LoaderId[];
   /** 対応バージョン */
   mcVersions: string[];
+  /** このMODを「実際に動くビルド」で固定したときの情報（ランダムパック生成時） */
+  pinned?: {
+    provider: "modrinth" | "curseforge";
+    /** Modrinth の version ID / CurseForge の file ID */
+    versionId: string;
+    versionName?: string;
+    fileName?: string | null;
+    /** パック生成で決めたローダー/対象バージョン */
+    loader?: LoaderId;
+    gameVersion?: string;
+  };
   /** カテゴリ */
   category: ModCategory;
   /** 一言説明 */
@@ -128,6 +139,8 @@ export type ModPack = {
   mods: PackMod[];
   /** テーマ（現代・和風・魔法など。自動生成パックの由来表示に使う） */
   theme?: string;
+  /** 「この環境で動くビルドだけ」で自動生成したパックか（ZIP同時DLに使う） */
+  pinned?: boolean;
   createdAt: string;
   updatedAt: string;
 };

@@ -151,16 +151,27 @@ export async function fetchRandomMods(params: {
   return getJson<RandomResult>(`/api/mc/random?${qs.toString()}`, params.signal);
 }
 
+/** パック生成で「実際に動くビルド」まで解決済みのヒット */
+export type PackHit = ApiSearchHit & {
+  /** Modrinth の version ID / CurseForge の file ID */
+  versionId?: string;
+  versionName?: string;
+  fileName?: string | null;
+  /** このMODを入れるために同梱した依存元（アドオンのベースMODなど） */
+  requiredBy?: string[];
+};
+
 export type RandomPackResult = {
   theme: string;
   provider: ProviderChoice;
   loader: string;
   version: string;
   terms: string[];
-  hits: ApiSearchHit[];
+  hits: PackHit[];
   /** ローダー/バージョン条件に合った件数 */
   fitCount: number;
   warnings?: ProviderWarning[];
+  stats?: { candidates: number; resolved: number; withDeps: number };
 };
 
 /** テーマから MOD パックを丸ごと自動生成する */
@@ -170,6 +181,8 @@ export async function fetchRandomPack(params: {
   loader?: string;
   version?: string;
   size?: number;
+  /** all = アドオンも含む / standalone = 単体で動くMODだけ / addon = アドオンだけ */
+  kind?: "all" | "standalone" | "addon";
   exclude?: string[];
   signal?: AbortSignal;
 }): Promise<RandomPackResult> {
@@ -180,6 +193,7 @@ export async function fetchRandomPack(params: {
   });
   if (params.loader && params.loader !== "any") qs.set("loader", params.loader);
   if (params.version && params.version !== "any") qs.set("version", params.version);
+  if (params.kind && params.kind !== "all") qs.set("kind", params.kind);
   if (params.exclude?.length) qs.set("exclude", params.exclude.slice(-60).join(","));
   return getJson<RandomPackResult>(`/api/mc/pack/random?${qs.toString()}`, params.signal);
 }

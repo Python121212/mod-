@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { MC_VERSION_GROUPS } from "@/lib/mcversions";
-import { LOADERS, PACK_SIDES, type LoaderId, type ModEntry, type ModPack, type PackSide } from "@/lib/types";
+import { LOADERS, type LoaderId, type ModEntry, type ModPack } from "@/lib/types";
 import {
   PACK_THEMES,
   THEME_ICON,
@@ -11,10 +11,8 @@ import {
   themeLabel,
   type PackTheme,
 } from "@/lib/random";
-import { fetchModDetail, fetchRandomPack, fetchStatus, type ProviderChoice, type ProviderStatus, type ProviderWarning } from "@/lib/api/client";
-import type { ApiSearchHit } from "@/lib/api/types";
+import { fetchRandomPack, fetchStatus, type PackHit, type ProviderChoice, type ProviderStatus, type ProviderWarning } from "@/lib/api/client";
 import { formatDownloads } from "@/lib/api/types";
-import { detailToEntry } from "@/lib/api/toEntry";
 import { hitToEntry } from "@/lib/random";
 import { guessPackSide } from "@/lib/autoSide";
 import { PixelIcon } from "./PixelIcon";
@@ -28,12 +26,6 @@ type Props = {
   onCreate: (pack: ModPack, mods: ModEntry[]) => void;
   /** すでにメモにあるMOD（重複登録を防ぐ） */
   existing: ModEntry[];
-};
-
-const SIDE_COLOR: Record<PackSide, string> = {
-  client: "#4aa5e8",
-  both: "#6ee86e",
-  server: "#f2c94c",
 };
 
 /** 1 パックの目安件数 */
@@ -51,9 +43,13 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
   const [version, setVersion] = useState<string>("1.21.4");
   const [provider, setProvider] = useState<ProviderChoice>("both");
   const [size, setSize] = useState(12);
+  /* アドオン（前提MODが必要な追加MOD）の扱い。既定は「同梱して含める」 */
+  const [kind, setKind] = useState<"all" | "standalone" | "addon">("all");
 
-  const [hits, setHits] = useState<ApiSearchHit[]>([]);
+  const [hits, setHits] = useState<PackHit[]>([]);
   const [terms, setTerms] = useState<string[]>([]);
+  /** 実際にパックを揃えたローダー/バージョン（「Ver自由」でも1つに決まる） */
+  const [effective, setEffective] = useState<{ loader: string; version: string } | null>(null);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,11 +79,13 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
           loader,
           version,
           size,
+          kind,
           exclude: existing.map((m) => m.modId.toLowerCase()),
           signal: ctrl.signal,
         });
         setHits(res.hits);
         setTerms(res.terms ?? []);
+        setEffective({ loader: res.loader, version: res.version });
         setWarnings(res.warnings ?? []);
         setStep("preview");
       } catch (err) {
@@ -99,7 +97,7 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [theme, provider, loader, version, size, ja]
+    [theme, provider, loader, version, size, kind, ja]
   );
 
   /* 開いたら名前とテーマ選択に戻す */
@@ -131,33 +129,53 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
   }, [theme, ja]);
 
   const visible = hits.filter((h) => !removed.has(h.slug.toLowerCase()));
+  const depCount = visible.filter((h) => (h.requiredBy?.length ?? 0) > 0).length;
 
   /** 選ばれたMODをメモ＋パックにする */
   const create = async () => {
     if (visible.length === 0) return;
     setCreating(true);
     setCreateProgress({ done: 0, total: visible.length });
-    const memos: ModEntry[] = [];
-    let done = 0;
-    /* 詳細は 4 件ずつ並行で取る（多すぎると上流APIが詰まる） */
-    for (let i = 0; i < visible.length; i += 4) {
-      const chunk = visible.slice(i, i + 4);
-      const results = await Promise.all(
-        chunk.map(async (hit) => {
-          const exists = existing.find((m) => m.modId.toLowerCase() === hit.slug.toLowerCase());
-          if (exists) return exists;
-          try {
-            const d = await fetchModDetail(hit.provider, hit.id);
-            return detailToEntry(d);
-          } catch {
-            return hitToEntry(hit);
-          }
-        })
-      );
-      results.forEach((entry) => memos.push(entry));
-      done += chunk.length;
-      setCreateProgress({ done, total: visible.length });
-    }
+    /* 生成時に「この環境で動くビルド」まで確認済みなので、ここでは詳細APIを叩かない。
+       そのぶん失敗もなく速い（詳細はメモを開いたときに取得できる）。 */
+    const memos: ModEntry[] = visible.map((hit) => {
+      const exists = existing.find((m) => m.modId.toLowerCase() === hit.slug.toLowerCase());
+      if (exists) return exists;
+      const entry = hitToEntry(hit);
+      const loaderId = (LOADERS.find((l) => l.id === loader)?.id ?? "fabric") as LoaderId;
+      const loaders = hit.loaders.filter((l): l is LoaderId => LOADERS.some((x) => x.id === l));
+      /* 依存として同梱したMODは、どのMODのために入れたかをメモにも残す */
+      const memo = hit.requiredBy?.length
+        ? `${entry.memo}\n\n【同梱】${hit.requiredBy.map((n) => `「${n}」の必須依存`).join(" / ")}`
+        : entry.memo;
+      const depTree = hit.requiredBy?.length
+        ? [
+            {
+              name: hit.requiredBy[0],
+              kind: "required" as const,
+              autoAdded: true,
+            },
+          ]
+        : entry.depTree;
+      return {
+        ...entry,
+        memo,
+        depTree,
+        loader: loaders.length ? loaders : [loaderId],
+        mcVersions: version === "any" ? entry.mcVersions : [version],
+        pinned: hit.versionId
+          ? {
+              provider: hit.provider,
+              versionId: hit.versionId,
+              versionName: hit.versionName,
+              fileName: hit.fileName ?? null,
+              loader: loaderId,
+              gameVersion: version === "any" ? undefined : version,
+            }
+          : undefined,
+      };
+    });
+    setCreateProgress({ done: visible.length, total: visible.length });
 
     const nowIso = new Date().toISOString();
     const pack: ModPack = {
@@ -169,7 +187,8 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
       mcVersion: version,
       loader,
       theme,
-      mods: memos.map((m) => {
+      pinned: true,
+      mods: [...new Map(memos.map((m) => [m.id, m])).values()].map((m) => {
         const guess = guessPackSide({
           title: m.name,
           modId: m.modId,
@@ -182,7 +201,7 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
       createdAt: nowIso,
       updatedAt: nowIso,
     };
-    onCreate(pack, memos);
+    onCreate(pack, [...new Map(memos.map((m) => [m.id, m])).values()]);
     setCreating(false);
   };
 
@@ -246,6 +265,7 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
           {step === "preview" && (
             <button
               className="mc-btn mc-btn-sm mc-btn-ghost"
+              style={{ whiteSpace: "nowrap" }}
               onClick={() => {
                 setStep("theme");
                 setHits([]);
@@ -329,6 +349,21 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                     {ja ? `${n} MOD くらい` : `About ${n} mods`}
                   </option>
                 ))}
+              </select>
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value as "all" | "standalone" | "addon")}
+                style={{ width: "auto", fontSize: 12.5 }}
+                aria-label={ja ? "アドオンの扱い" : "Add-ons"}
+                title={
+                  ja
+                    ? "アドオン＝単体では動かず、ベースMODが必要な追加MOD。同梱を選ぶと必要なベースMODも一緒に入ります"
+                    : "Add-ons need a base mod; including them bundles the base mod too"
+                }
+              >
+                <option value="all">{ja ? "通常（アドオンも含む）" : "Normal (include add-ons)"}</option>
+                <option value="standalone">{ja ? "単体で動くMODだけ" : "Standalone mods only"}</option>
+                <option value="addon">{ja ? "アドオン中心" : "Add-ons only"}</option>
               </select>
               <div style={{ flex: 1 }} />
               <ProviderToggle
@@ -450,8 +485,17 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
               </span>
               <span style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
                 {visible.length} MOD{ja ? "を入れます" : " selected"}
+                {depCount > 0 &&
+                  (ja
+                    ? `（うち必須依存 ${depCount} 件を同梱）`
+                    : ` (${depCount} required deps included)`)}
                 {removed.size > 0 && (ja ? `（${removed.size} 件を外しました）` : ` (${removed.size} removed)`)}
               </span>
+              {effective && (
+                <span className="mc-chip" style={{ fontSize: 10.5, color: "#9ee6a8", background: "rgba(110,232,110,.12)" }}>
+                  {effective.loader} / {effective.version === "any" ? "—" : effective.version}
+                </span>
+              )}
               <div style={{ flex: 1 }} />
               <button className="mc-btn mc-btn-sm" onClick={() => void generate()} disabled={loading}>
                 <PixelIcon art="dice" size={12} /> {ja ? "別の顔ぶれ" : "Roll again"}
@@ -477,13 +521,37 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                 </div>
               )}
               {!loading && visible.length === 0 && (
-                <div style={{ padding: "32px 18px", textAlign: "center", color: "var(--mc-dim)", display: "grid", gap: 6, justifyItems: "center" }}>
+                <div style={{ padding: "32px 18px", textAlign: "center", color: "var(--mc-dim)", display: "grid", gap: 8, justifyItems: "center" }}>
                   <PixelIcon art="crafting-table" size={40} />
                   <p style={{ margin: 0, fontSize: 12.5 }}>
-                    {ja ? "このテーマ・条件ではMODが見つかりませんでした" : "No mods found for this theme and filters"}
+                    {ja
+                      ? `${loader} / ${version === "any" ? "バージョン自由" : version} で実際に動くMODが見つかりませんでした`
+                      : `No mods that actually run on ${loader} / ${version === "any" ? "any version" : version}`}
                   </p>
+                  <p style={{ margin: 0, fontSize: 11.5, maxWidth: 460 }}>
+                    {ja
+                      ? "「動かないMODを混ぜない」ため、この条件では入れられるMODがありません。バージョンを「すべて」にするか、ローダーを変えてみてください。"
+                      : "We never include mods that don't run here. Try another loader or set the version to “All”."}
+                  </p>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+                    <button className="mc-btn mc-btn-sm" onClick={() => setVersion("any")}>
+                      Ver: {ja ? "すべて" : "All"}
+                    </button>
+                    <button
+                      className="mc-btn mc-btn-sm"
+                      onClick={() => setLoader((prev) => (prev === "fabric" ? "forge" : "fabric"))}
+                    >
+                      {ja ? "ローダーを変える" : "Switch loader"}
+                    </button>
+                  </div>
                 </div>
               )}
+
+              <div style={{ fontSize: 11, color: "var(--mc-dim)", margin: "0 0 8px" }}>
+                {ja
+                  ? `${effective?.loader ?? loader} / ${effective?.version ?? version} で実際に動くビルドだけを入れて、1つのローダー・1つのバージョンに揃えています（必須のベースMOD・ライブラリは同梱）`
+                  : `Only builds that actually run on ${effective?.loader ?? loader} / ${effective?.version ?? version}, all on one loader and version (required base mods and libraries are bundled)`}
+              </div>
 
               <div className="pack-gen-grid">
                 {visible.map((hit) => (
@@ -503,6 +571,11 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
                         <strong style={{ fontSize: 13.5 }}>{hit.title}</strong>
+                        {hit.requiredBy && hit.requiredBy.length > 0 && (
+                          <span className="mc-chip" style={{ fontSize: 9.5, color: "#ffd98e", background: "rgba(242,201,76,.14)" }}>
+                            {ja ? "必須依存として同梱" : "Required dependency"}
+                          </span>
+                        )}
                         {existingKeys.has(hit.slug.toLowerCase()) && (
                           <span className="mc-chip" style={{ fontSize: 9.5, color: "var(--mc-dim)", background: "rgba(255,255,255,.06)" }}>
                             {ja ? "メモ済" : "Saved"}
@@ -510,7 +583,10 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                         )}
                       </div>
                       <div style={{ fontSize: 11, color: "var(--mc-muted)" }} className="line-clamp-2">
-                        {hit.description}
+                        {hit.description ||
+                          (hit.requiredBy?.length
+                            ? `「${hit.requiredBy.join(" / ")}」の必須依存`
+                            : "")}
                       </div>
                       <div style={{ display: "flex", gap: 4, marginTop: 3, alignItems: "center", flexWrap: "wrap" }}>
                         <span style={{ fontSize: 10, color: "var(--mc-accent-deep)", fontWeight: 700 }}>
@@ -528,6 +604,15 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                             {v}
                           </span>
                         ))}
+                        {hit.versionName && (
+                          <span
+                            className="mc-chip"
+                            title={ja ? "このビルドで固定（ZIP同時DLで同じjarを入れます）" : "Pinned build"}
+                            style={{ fontSize: 9, color: "#9ee6a8", background: "rgba(110,232,110,.12)" }}
+                          >
+                            {hit.versionName}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <button

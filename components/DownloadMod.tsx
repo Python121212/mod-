@@ -29,7 +29,10 @@ function humanSize(bytes: number | null): string {
  * 対応バージョン一覧から選び、そのまま保存する。
  */
 export function DownloadMod({ mod, onClose, onDone }: Props) {
-  const source = useMemo(() => (mod ? resolveModSource(mod) : null), [mod]);
+  /* 自動生成パックは、生成時に確認したビルド（ローダー/対象バージョン）で落とす */
+  const pinned = mod?.pinned;
+  const src = useMemo(() => (mod ? resolveModSource(mod) : null), [mod]);
+  const source = src ? { provider: pinned?.provider ?? src.provider, id: src.id } : null;
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
@@ -94,10 +97,11 @@ export function DownloadMod({ mod, onClose, onDone }: Props) {
       const res = await downloadModJar({
         provider: source.provider,
         id: source.id,
-        version: selected || undefined,
+        /* パック生成時に固定したビルドがあれば、それを既定にする（互換の確認済み） */
+        version: selected || pinned?.versionId || undefined,
         /* 自動選択のときはメモに登録されたバージョン/ローダーを優先 */
-        gameVersion: onlyMc !== "all" ? onlyMc : mod.mcVersions[0],
-        loader: mod.loader[0],
+        gameVersion: onlyMc !== "all" ? onlyMc : pinned?.gameVersion || mod.mcVersions[0],
+        loader: pinned?.loader || mod.loader[0],
         onProgress: (r, t) => {
           setReceived(r);
           setTotal(t);

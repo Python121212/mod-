@@ -1256,6 +1256,10 @@ hr,
   .pack-gen-panel .random-cats {
     padding: 2px 0 5px !important;
     align-items: center;
+    /* overflow-x:auto の要素は grid 内で高さ 0 まで潰れるため、明示的に確保する
+       （潰れるとテーマのチップが上半分だけ見切れる） */
+    min-height: 34px;
+    box-sizing: border-box;
   }
   .pack-gen-panel .random-cats > * { flex: 0 0 auto; }
   .pack-theme { padding: 4px 7px !important; font-size: 11px !important; white-space: nowrap; }

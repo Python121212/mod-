@@ -129,11 +129,14 @@ export function PackDownload({ pack, mods, onClose }: Props) {
         items: list.map(({ mod, pm }) => {
           const src = resolveModSource(mod);
           return {
-            provider: src?.provider ?? "modrinth",
+            provider: src?.provider ?? mod.pinned?.provider ?? "modrinth",
             id: src?.id ?? mod.modId,
             title: mod.name,
             side: pm.side,
             required: pm.required,
+            /* 自動生成パックは「この環境で動く」と確認済みのビルドを固定で入れる */
+            version: mod.pinned?.versionId,
+            fileName: mod.pinned?.fileName ?? undefined,
           };
         }),
         onProgress: (received, total) => setProgress({ received, total }),
