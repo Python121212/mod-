@@ -139,6 +139,8 @@ export type ModPack = {
   mods: PackMod[];
   /** テーマ（現代・和風・魔法など。自動生成パックの由来表示に使う） */
   theme?: string;
+  /** マイテーマで作ったときのテーマ名（ID だけでは表示できないため） */
+  themeName?: string;
   /** 「この環境で動くビルドだけ」で自動生成したパックか（ZIP同時DLに使う） */
   pinned?: boolean;
   createdAt: string;
@@ -149,6 +151,8 @@ export type MemoData = {
   version: 2;
   mods: ModEntry[];
   packs: ModPack[];
+  /** 自分で追加したパックテーマ（任意） */
+  themes?: import("./random").CustomTheme[];
 };
 
 export type CategoryMeta = {

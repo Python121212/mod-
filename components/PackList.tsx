@@ -86,7 +86,7 @@ export function PackList({ packs, mods, onOpen, onNew, onDelete, onExport }: Pro
                       style={{ fontSize: 9.5, color: "#ffe9a0", background: "rgba(242,201,76,.12)", display: "inline-flex", gap: 3, alignItems: "center" }}
                     >
                       <PixelIcon art={THEME_ICON[pack.theme as PackTheme] ?? "crafting-table"} size={10} />
-                      {themeLabel(pack.theme as PackTheme, locale)}
+                      {pack.themeName ?? themeLabel(pack.theme as PackTheme, locale)}
                     </span>
                   )}
                 </div>

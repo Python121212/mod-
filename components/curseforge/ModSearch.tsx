@@ -35,6 +35,8 @@ import { LOADERS, MOD_CATEGORIES } from "@/lib/types";
 import { ProviderBadge, PROVIDER_META } from "./ProviderBadge";
 import { ProviderToggle, providerChoiceLabel } from "./ProviderToggle";
 import { DepTree, type DepNode } from "./DepTree";
+import { ModGallery } from "../ModGallery";
+import { TranslateBlock } from "../TranslateBlock";
 
 const LOADER_OPTIONS = [
   { id: "any", ja: "すべて", en: "All" },
@@ -1074,7 +1076,8 @@ function DetailPanel({
   const [installed, setInstalled] = useState(false);
   const [favorite, setFavorite] = useState(false);
   const [note, setNote] = useState("");
-  const [showBody, setShowBody] = useState(false);
+  const { locale } = useI18n();
+  const ja = locale === "ja";
 
   /* --- 依存関係の自動解析（ファイルツリー） --- */
   const [depRoot, setDepRoot] = useState<{
@@ -1098,7 +1101,6 @@ function DetailPanel({
     setInstalled(false);
     setFavorite(false);
     setNote("");
-    setShowBody(false);
     setDepRoot(null);
     setDepNodes([]);
     setSelectedDeps(new Set());
@@ -1292,31 +1294,12 @@ ${dd?.description ?? ""}`.trim(),
         <VersionList versions={detail.versions} />
       )}
 
+      {(detail.gallery?.length ?? 0) > 0 && (
+        <ModGallery images={detail.gallery} title={detail.title} ja={ja} />
+      )}
+
       {detail.bodyText && (
-        <div>
-          <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={() => setShowBody((v) => !v)}>
-            {showBody ? "説明文を閉じる" : "説明文を読む（取り込み時にメモへ保存）"}
-          </button>
-          {showBody && (
-            <pre
-              className="mc-scroll mc-inset"
-              style={{
-                margin: "8px 0 0",
-                padding: 10,
-                maxHeight: 220,
-                overflow: "auto",
-                fontSize: 11.5,
-                whiteSpace: "pre-wrap",
-                wordBreak: "break-word",
-                color: "var(--mc-muted)",
-                lineHeight: 1.7,
-                fontFamily: "inherit",
-              }}
-            >
-              {detail.bodyText}
-            </pre>
-          )}
-        </div>
+        <TranslateBlock text={detail.bodyText} ja={ja} maxHeight={240} sourceFirst />
       )}
 
       {/* 取り込み設定 */}

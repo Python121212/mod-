@@ -162,7 +162,10 @@ export type PackHit = ApiSearchHit & {
 };
 
 export type RandomPackResult = {
+  /** 組み込みテーマID、またはマイテーマの名前 */
   theme: string;
+  /** マイテーマで生成したときの情報 */
+  customTheme?: { id: string; name: string; keywords: string[] };
   provider: ProviderChoice;
   loader: string;
   version: string;
@@ -177,6 +180,10 @@ export type RandomPackResult = {
 /** テーマから MOD パックを丸ごと自動生成する */
 export async function fetchRandomPack(params: {
   theme: string;
+  /** マイテーマのときの検索語（theme が custom-* のとき必須） */
+  themeKeywords?: string[];
+  /** マイテーマの表示名 */
+  themeName?: string;
   provider: ProviderChoice;
   loader?: string;
   version?: string;
@@ -191,9 +198,78 @@ export async function fetchRandomPack(params: {
     theme: params.theme,
     size: String(params.size ?? 12),
   });
+  if (params.themeKeywords?.length) {
+    qs.set("kw", params.themeKeywords.slice(0, 12).join(","));
+    if (params.themeName) qs.set("themeName", params.themeName.slice(0, 40));
+  }
   if (params.loader && params.loader !== "any") qs.set("loader", params.loader);
   if (params.version && params.version !== "any") qs.set("version", params.version);
   if (params.kind && params.kind !== "all") qs.set("kind", params.kind);
   if (params.exclude?.length) qs.set("exclude", params.exclude.slice(-60).join(","));
   return getJson<RandomPackResult>(`/api/mc/pack/random?${qs.toString()}`, params.signal);
+}
+
+/* ------------------------------------------------------------------ */
+/* 説明文の翻訳（/api/mc/translate）                                   */
+/* ------------------------------------------------------------------ */
+
+export type TranslateResult = {
+  text: string;
+  from: string;
+  to: string;
+  engine: string;
+  cached: boolean;
+};
+
+/** 翻訳APIの1回あたりの上限（ルート側と揃える） */
+export const TRANSLATE_CHUNK = 1800;
+
+/** 文章を文の切れ目で分割（上流の文字数上限に収める） */
+export function splitForTranslation(text: string, limit = TRANSLATE_CHUNK): string[] {
+  const clean = text.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  if (clean.length <= limit) return clean ? [clean] : [];
+  const parts: string[] = [];
+  let rest = clean;
+  while (rest.length > limit) {
+    const window = rest.slice(0, limit);
+    /* 段落 → 文 → 単語 の順に切れ目のいい場所を探す */
+    const cut =
+      Math.max(window.lastIndexOf("\n\n"), window.lastIndexOf(". "), window.lastIndexOf("\n")) + 1;
+    const at = cut > limit * 0.4 ? cut : limit;
+    parts.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+export async function fetchTranslation(
+  params: { text: string; to: string; from?: string; signal?: AbortSignal }
+): Promise<TranslateResult> {
+  const qs = new URLSearchParams({ q: params.text, to: params.to });
+  if (params.from) qs.set("from", params.from);
+  return getJson<TranslateResult>(`/api/mc/translate?${qs.toString()}`, params.signal);
+}
+
+/** 長文を分割して順番に翻訳する（API に投げる数は最大 4 分割まで） */
+export async function translateLongText(params: {
+  text: string;
+  to: string;
+  from?: string;
+  signal?: AbortSignal;
+}): Promise<{ text: string; engine: string; truncated: boolean }> {
+  const chunks = splitForTranslation(params.text).slice(0, 4);
+  if (chunks.length === 0) return { text: "", engine: "none", truncated: false };
+  let engine = "none";
+  const out: string[] = [];
+  for (const chunk of chunks) {
+    const res = await fetchTranslation({ ...params, text: chunk });
+    engine = res.engine;
+    out.push(res.text.trim());
+  }
+  return {
+    text: out.join("\n\n"),
+    engine,
+    truncated: splitForTranslation(params.text).length > chunks.length,
+  };
 }

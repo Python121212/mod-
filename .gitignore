@@ -21,3 +21,4 @@ next-env.d.ts
 
 # スクリーンショット検証用（コミットしない）
 .shots/
+.env.local

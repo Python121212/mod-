@@ -787,6 +787,9 @@ export function AppShell() {
         onClose={() => setRandomPackOpen(false)}
         onCreate={createRandomPack}
         existing={data.mods}
+        themes={data.themes ?? []}
+        onAddTheme={store.addTheme}
+        onRemoveTheme={store.removeTheme}
       />
 
       <RandomMods

@@ -5,10 +5,15 @@ import { useI18n } from "@/lib/i18n";
 import { MC_VERSION_GROUPS } from "@/lib/mcversions";
 import { LOADERS, type LoaderId, type ModEntry, type ModPack } from "@/lib/types";
 import {
+  MAX_THEME_KEYWORDS,
   PACK_THEMES,
   THEME_ICON,
+  THEME_ICON_CHOICES,
   THEME_VOCAB,
+  makeCustomTheme,
+  parseKeywords,
   themeLabel,
+  type CustomTheme,
   type PackTheme,
 } from "@/lib/random";
 import { fetchRandomPack, fetchStatus, type PackHit, type ProviderChoice, type ProviderStatus, type ProviderWarning } from "@/lib/api/client";
@@ -26,6 +31,11 @@ type Props = {
   onCreate: (pack: ModPack, mods: ModEntry[]) => void;
   /** すでにメモにあるMOD（重複登録を防ぐ） */
   existing: ModEntry[];
+  /** 自分で追加したテーマ */
+  themes?: CustomTheme[];
+  /** マイテーマを追加する（保存はストア側） */
+  onAddTheme?: (theme: CustomTheme) => void;
+  onRemoveTheme?: (id: string) => void;
 };
 
 /** 1 パックの目安件数 */
@@ -33,12 +43,27 @@ const SIZE_OPTIONS = [8, 12, 16, 20];
 
 type Step = "theme" | "preview";
 
-export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) {
+export function RandomPackBuilder({
+  open,
+  onClose,
+  onCreate,
+  existing,
+  themes = [],
+  onAddTheme,
+  onRemoveTheme,
+}: Props) {
   const { locale } = useI18n();
   const ja = locale === "ja";
 
   const [step, setStep] = useState<Step>("theme");
-  const [theme, setTheme] = useState<PackTheme>("modern");
+  /** 組み込みテーマID または マイテーマID */
+  const [theme, setTheme] = useState<string>("modern");
+  /* マイテーマ作成フォーム */
+  const [themeFormOpen, setThemeFormOpen] = useState(false);
+  const [newThemeName, setNewThemeName] = useState("");
+  const [newThemeKeywords, setNewThemeKeywords] = useState("");
+  const [newThemeIcon, setNewThemeIcon] = useState("crafting-table");
+  const [themeFormError, setThemeFormError] = useState<string | null>(null);
   const [loader, setLoader] = useState<LoaderId>("fabric");
   const [version, setVersion] = useState<string>("1.21.4");
   const [provider, setProvider] = useState<ProviderChoice>("both");
@@ -63,9 +88,17 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
 
   const existingKeys = new Set(existing.map((m) => m.modId.toLowerCase()));
 
+  /* 選んでいるテーマの見た目（組み込み／マイテーマ共通で扱う） */
+  const custom = themes.find((t) => t.id === theme);
+  const builtin = PACK_THEMES.includes(theme as never);
+  const themeIcon = custom?.icon ?? (builtin ? THEME_ICON[theme as PackTheme] : "cobblestone");
+  const themeName = custom?.name ?? themeLabel(theme as PackTheme, ja ? "ja" : "en");
+  const themeWords = custom?.keywords ?? (builtin ? THEME_VOCAB[theme as PackTheme] : []);
+  const themeNameJa = `${themeName}パック`;
+
   /** テーマを選んで生成 */
   const generate = useCallback(
-    async (t: PackTheme = theme) => {
+    async (t: string = theme) => {
       ctrlRef.current?.abort();
       const ctrl = new AbortController();
       ctrlRef.current = ctrl;
@@ -73,8 +106,11 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
       setError(null);
       setRemoved(new Set());
       try {
+        const themeObj = themes.find((x) => x.id === t);
         const res = await fetchRandomPack({
           theme: t,
+          themeKeywords: themeObj?.keywords,
+          themeName: themeObj?.name,
           provider,
           loader,
           version,
@@ -97,7 +133,7 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [theme, provider, loader, version, size, kind, ja]
+    [theme, themes, provider, loader, version, size, kind, ja]
   );
 
   /* 開いたら名前とテーマ選択に戻す */
@@ -118,15 +154,26 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
     setTerms([]);
     setRemoved(new Set());
     setError(null);
-    setPackName(`${themeLabel(theme, ja ? "ja" : "en")}パック`);
+    setPackName(`${custom?.name ?? themeLabel(theme as PackTheme, ja ? "ja" : "en")}パック`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   /* テーマを変えたら名前も追従（まだ手で変えていなければ） */
   const touchedName = useRef(false);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  /* フォームを開いたらすぐ入力できるようフォーカス＆スクロール（スマホは下に入るため） */
   useEffect(() => {
-    if (!touchedName.current) setPackName(`${themeLabel(theme, ja ? "ja" : "en")}パック`);
-  }, [theme, ja]);
+    if (!themeFormOpen) return;
+    const t = setTimeout(() => {
+      nameInputRef.current?.focus({ preventScroll: true });
+      nameInputRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }, 40);
+    return () => clearTimeout(t);
+  }, [themeFormOpen]);
+  useEffect(() => {
+    if (!touchedName.current) setPackName(`${custom?.name ?? themeLabel(theme as PackTheme, ja ? "ja" : "en")}パック`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme, ja, custom?.name]);
 
   const visible = hits.filter((h) => !removed.has(h.slug.toLowerCase()));
   const depCount = visible.filter((h) => (h.requiredBy?.length ?? 0) > 0).length;
@@ -180,13 +227,14 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
     const nowIso = new Date().toISOString();
     const pack: ModPack = {
       id: `pack-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      name: packName.trim() || `${themeLabel(theme, ja ? "ja" : "en")}パック`,
+      name: packName.trim() || themeNameJa,
       description: ja
-        ? `${themeLabel(theme, "ja")}テーマで自動生成（${loader} / MC ${version || "指定なし"}）`
-        : `Auto-generated ${themeLabel(theme, "en")} pack (${loader} / MC ${version || "any"})`,
+        ? `${themeName}テーマで自動生成（${loader} / MC ${version || "指定なし"}）`
+        : `Auto-generated ${themeName} pack (${loader} / MC ${version || "any"})`,
       mcVersion: version,
       loader,
       theme,
+      themeName: custom?.name,
       pinned: true,
       mods: [...new Map(memos.map((m) => [m.id, m])).values()].map((m) => {
         const guess = guessPackSide({
@@ -258,8 +306,8 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
             </h2>
             <p className="search-modal-sub" style={{ margin: 0, fontSize: 11.5, color: "var(--mc-dim)" }}>
               {ja
-                ? "テーマ（現代・和風・魔法など）を選ぶと、MODをまとめて集めてパックにします"
-                : "Pick a theme (modern, Japanese, magic…) and get a ready-made pack"}
+                ? "テーマ（現代・和風・魔法など）を選ぶと、MODをまとめて集めてパックにします。自分のテーマも追加できます"
+                : "Pick a theme (modern, Japanese, magic…) and get a ready-made pack. You can add your own"}
             </p>
           </div>
           {step === "preview" && (
@@ -306,6 +354,166 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
                 );
               })}
             </div>
+
+            {/* マイテーマ（自分で追加したテーマ） */}
+            <div className="my-themes" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <span style={{ fontSize: 11.5, color: "var(--mc-dim)", marginRight: 2 }}>
+                {ja ? "マイテーマ:" : "My themes:"}
+              </span>
+              {themes.length === 0 && (
+                <span style={{ fontSize: 11.5, color: "var(--mc-dim)", opacity: 0.8 }}>
+                  {ja
+                    ? "まだありません。好きなキーワードで自分だけのテーマを作れます"
+                    : "None yet — create your own from any keywords"}
+                </span>
+              )}
+              {themes.map((t) => {
+                const on = theme === t.id;
+                return (
+                  <span key={t.id} className="my-theme-chip" style={{ display: "inline-flex", alignItems: "center" }}>
+                    <button
+                      className="mc-btn mc-btn-sm random-cat pack-theme my-theme-btn"
+                      onClick={() => setTheme(t.id)}
+                      aria-pressed={on}
+                      title={`${t.name}: ${t.keywords.join(" / ")}`}
+                      style={
+                        on
+                          ? { background: "var(--mc-accent)", borderColor: "var(--mc-accent)", color: "#0b0d12" }
+                          : undefined
+                      }
+                    >
+                      <PixelIcon art={t.icon} size={13} />
+                      {t.name}
+                    </button>
+                    {onRemoveTheme && (
+                      <button
+                        className="mc-btn mc-btn-ghost mc-btn-sm my-theme-del"
+                        aria-label={ja ? `${t.name} を削除` : `Delete ${t.name}`}
+                        title={ja ? "このマイテーマを削除" : "Delete this theme"}
+                        onClick={() => {
+                          if (theme === t.id) setTheme("modern");
+                          onRemoveTheme(t.id);
+                        }}
+                        style={{ padding: "0 5px", minHeight: 0, height: 24, fontSize: 11 }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+              {onAddTheme && (
+                <button
+                  className="mc-btn mc-btn-sm mc-btn-ghost"
+                  onClick={() => {
+                    setThemeFormError(null);
+                    setThemeFormOpen((v) => !v);
+                  }}
+                  aria-expanded={themeFormOpen}
+                >
+                  ＋ {ja ? "自分のテーマを追加" : "Add my theme"}
+                </button>
+              )}
+            </div>
+
+            {/* マイテーマ作成フォーム */}
+            {themeFormOpen && onAddTheme && (
+              <div className="mc-panel my-theme-form" style={{ padding: "10px 12px", display: "grid", gap: 8 }}>
+                <div className="font-pixel" style={{ fontSize: 13 }}>
+                  {ja ? "自分のテーマを作る" : "Create your own theme"}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <label style={{ display: "grid", gap: 3, flex: "1 1 200px", minWidth: 160 }}>
+                    <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
+                      {ja ? "テーマ名（40文字まで）" : "Theme name (max 40)"}
+                    </span>
+                    <input
+                      ref={nameInputRef}
+                      value={newThemeName}
+                      onChange={(e) => setNewThemeName(e.target.value.slice(0, 40))}
+                      placeholder={ja ? "例: 蒸気機関・スチームパンク" : "e.g. Steampunk airships"}
+                      aria-label={ja ? "テーマ名" : "Theme name"}
+                      style={{ fontSize: 12.5 }}
+                    />
+                  </label>
+                  <label style={{ display: "grid", gap: 3, flex: "2 1 320px", minWidth: 220 }}>
+                    <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>
+                      {ja
+                        ? `検索キーワード（カンマ区切り・最大${MAX_THEME_KEYWORDS}個）`
+                        : `Keywords (comma-separated, up to ${MAX_THEME_KEYWORDS})`}
+                    </span>
+                    <input
+                      value={newThemeKeywords}
+                      onChange={(e) => setNewThemeKeywords(e.target.value)}
+                      placeholder={ja ? "steampunk, airship, copper, gears" : "steampunk, airship, copper, gears"}
+                      aria-label={ja ? "検索キーワード" : "Keywords"}
+                      style={{ fontSize: 12.5 }}
+                    />
+                  </label>
+                </div>
+                <div style={{ display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11, color: "var(--mc-dim)" }}>{ja ? "アイコン:" : "Icon:"}</span>
+                  {THEME_ICON_CHOICES.map((art) => (
+                    <button
+                      key={art}
+                      className="icon-pick"
+                      onClick={() => setNewThemeIcon(art)}
+                      aria-label={art}
+                      aria-pressed={newThemeIcon === art}
+                      style={
+                        newThemeIcon === art
+                          ? { borderColor: "var(--mc-accent)", background: "rgba(110,232,110,.16)" }
+                          : undefined
+                      }
+                    >
+                      <PixelIcon art={art} size={16} />
+                    </button>
+                  ))}
+                </div>
+                <div style={{ fontSize: 11, color: "var(--mc-dim)" }}>
+                  {(() => {
+                    const kws = parseKeywords(newThemeKeywords);
+                    return kws.length
+                      ? `${ja ? "検索語: " : "Will search: "}${kws.join(" / ")}`
+                      : ja
+                        ? "キーワードは英単語がおすすめです（海外のMODサイトを検索します）"
+                        : "English keywords work best (mods are searched on international sites)";
+                  })()}
+                </div>
+                {themeFormError && (
+                  <div style={{ fontSize: 11.5, color: "#ffb3a8" }}>{themeFormError}</div>
+                )}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    className="mc-btn mc-btn-primary mc-btn-sm"
+                    onClick={() => {
+                      const made = makeCustomTheme({
+                        name: newThemeName,
+                        keywords: newThemeKeywords,
+                        icon: newThemeIcon,
+                      });
+                      if (!made) {
+                        setThemeFormError(
+                          ja ? "テーマ名とキーワードを1つ以上入力してください" : "Enter a name and at least one keyword"
+                        );
+                        return;
+                      }
+                      onAddTheme(made);
+                      setTheme(made.id);
+                      setThemeFormOpen(false);
+                      setNewThemeName("");
+                      setNewThemeKeywords("");
+                      setThemeFormError(null);
+                    }}
+                  >
+                    <PixelIcon art="crafting-table" size={12} /> {ja ? "このテーマを保存" : "Save theme"}
+                  </button>
+                  <button className="mc-btn mc-btn-ghost mc-btn-sm" onClick={() => setThemeFormOpen(false)}>
+                    {ja ? "キャンセル" : "Cancel"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* 条件 */}
             <div className="search-filters pack-gen-filters" style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -384,14 +592,19 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
               className="mc-panel"
               style={{ padding: "10px 12px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}
             >
-              <PixelIcon art={THEME_ICON[theme] ?? "cobblestone"} size={34} />
+              <PixelIcon art={themeIcon} size={34} />
               <div style={{ flex: 1, minWidth: 180 }}>
                 <div className="font-pixel" style={{ fontSize: 13.5 }}>
-                  {themeLabel(theme, ja ? "ja" : "en")}
+                  {themeName}
+                  {custom && (
+                    <span className="mc-chip" style={{ marginLeft: 6, fontSize: 10, color: "#cfe7ff", background: "rgba(74,165,232,.14)" }}>
+                      {ja ? "マイテーマ" : "My theme"}
+                    </span>
+                  )}
                 </div>
                 <div style={{ fontSize: 11.5, color: "var(--mc-dim)", marginTop: 2 }}>
-                  {ja ? "検索語の例: " : "Example searches: "}
-                  {THEME_VOCAB[theme].slice(0, 6).join(" / ")}
+                  {custom ? (ja ? "キーワード: " : "Keywords: ") : ja ? "検索語の例: " : "Example searches: "}
+                  {themeWords.slice(0, 6).join(" / ")}
                 </div>
               </div>
               <div style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
@@ -481,7 +694,7 @@ export function RandomPackBuilder({ open, onClose, onCreate, existing }: Props) 
               }}
             >
               <span className="mc-chip" style={{ fontSize: 11.5, color: "#cfe7ff", background: "rgba(74,165,232,.14)" }}>
-                <PixelIcon art={THEME_ICON[theme] ?? "cobblestone"} size={12} /> {themeLabel(theme, ja ? "ja" : "en")}
+                <PixelIcon art={themeIcon} size={12} /> {themeName}
               </span>
               <span style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
                 {visible.length} MOD{ja ? "を入れます" : " selected"}

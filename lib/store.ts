@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SAMPLE_DATA, SAMPLE_MOD_IDS } from "./seed";
+import { isValidCustomTheme, type CustomTheme } from "./random";
 import type { MemoData, ModEntry, ModPack, PackMod, PackSide } from "./types";
 
 const STORAGE_KEY = "mc-mod-memo:v1";
 /** 旧バージョンが自動で入れたサンプルを除去したことを記録するキー */
 const MIGRATION_KEY = "mc-mod-memo:v1:no-seed";
 
-const EMPTY: MemoData = { version: 2, mods: [], packs: [] };
+const EMPTY: MemoData = { version: 2, mods: [], packs: [], themes: [] };
 
 function cloneSample(): MemoData {
   return JSON.parse(JSON.stringify(SAMPLE_DATA)) as MemoData;
@@ -37,6 +38,8 @@ function normalizePack(raw: unknown): ModPack | null {
     loader: (p.loader ?? "fabric") as ModPack["loader"],
     mods,
     theme: typeof p.theme === "string" ? p.theme : undefined,
+    themeName: typeof p.themeName === "string" ? p.themeName : undefined,
+    pinned: p.pinned === true,
     createdAt: typeof p.createdAt === "string" ? p.createdAt : new Date().toISOString(),
     updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : new Date().toISOString(),
   };
@@ -54,6 +57,10 @@ function normalize(raw: unknown): MemoData {
     /* v1 のデータには packs が無い → 空配列で移行 */
     packs: Array.isArray(data.packs)
       ? (data.packs.map(normalizePack).filter(Boolean) as ModPack[])
+      : [],
+    /* マイテーマ（壊れているものは捨てる） */
+    themes: Array.isArray(data.themes)
+      ? (data.themes.filter(isValidCustomTheme) as CustomTheme[])
       : [],
   };
 }
@@ -172,7 +179,8 @@ export function useMemoStore() {
   }, []);
 
   const clearAll = useCallback(() => {
-    setData({ version: 2, mods: [], packs: [] });
+    /* マイテーマは「ユーザーの設定」なので、MOD/パックを全消ししても残す */
+    setData((prev) => ({ version: 2, mods: [], packs: [], themes: prev.themes ?? [] }));
   }, []);
 
   const importJson = useCallback((text: string) => {
@@ -282,6 +290,22 @@ export function useMemoStore() {
     }));
   }, []);
 
+  /* ---------------- マイテーマ操作 ---------------- */
+
+  const addTheme = useCallback((theme: CustomTheme) => {
+    setData((prev) => ({
+      ...prev,
+      themes: [...(prev.themes ?? []).filter((t) => t.id !== theme.id), theme],
+    }));
+  }, []);
+
+  const removeTheme = useCallback((id: string) => {
+    setData((prev) => ({
+      ...prev,
+      themes: (prev.themes ?? []).filter((t) => t.id !== id),
+    }));
+  }, []);
+
   const stats = useMemo(() => {
     const total = data.mods.length;
     const installed = data.mods.filter((m) => m.installed).length;
@@ -311,5 +335,7 @@ export function useMemoStore() {
     importJson,
     exportJson,
     importMerge,
+    addTheme,
+    removeTheme,
   };
 }

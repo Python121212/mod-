@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { fetchModDetail } from "@/lib/api/client";
+import { useI18n } from "@/lib/i18n";
+import { ModGallery } from "./ModGallery";
+import { TranslateBlock } from "./TranslateBlock";
 import { CATEGORY_ICONS } from "@/lib/pixelarts";
 import { categoryMeta, loaderMeta, type ModEntry } from "@/lib/types";
 import { formatDate, hexToRgba } from "@/lib/utils";
@@ -100,7 +104,16 @@ export function ModDetail({
   onDownload,
   readOnly = false,
 }: Props) {
+  const { locale } = useI18n();
+  const ja = locale === "ja";
   const [showPackPicker, setShowPackPicker] = useState(false);
+  /* 上流の詳細（画像・説明文）。未取得でも既存のメモ表示はそのまま動く */
+  const [remote, setRemote] = useState<{
+    gallery: string[];
+    bodyText: string;
+    key: string;
+  } | null>(null);
+  const [remoteState, setRemoteState] = useState<"idle" | "loading" | "error">("idle");
   useEffect(() => {
     if (!mod) return;
     const onKey = (e: KeyboardEvent) => {
@@ -110,8 +123,28 @@ export function ModDetail({
     return () => window.removeEventListener("keydown", onKey);
   }, [mod, onClose]);
 
+  const provider = mod ? detectProvider(mod.links) : null;
+  const remoteKey = mod && provider ? `${provider}:${mod.modId}` : "";
+
+  useEffect(() => {
+    if (!provider || !remoteKey) return;
+    const ctrl = new AbortController();
+    setRemoteState("loading");
+    fetchModDetail(provider, mod?.modId ?? "", ctrl.signal)
+      .then((d) => {
+        setRemote({ gallery: d.gallery ?? [], bodyText: d.bodyText ?? "", key: remoteKey });
+        setRemoteState("idle");
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setRemoteState("error");
+      });
+    return () => ctrl.abort();
+  }, [provider, remoteKey]);
+
   if (!mod) return null;
   const cat = categoryMeta(mod.category);
+  const info = remote && remote.key === remoteKey ? remote : null;
 
   return (
     <div
@@ -226,6 +259,16 @@ export function ModDetail({
           className="mc-scroll"
           style={{ padding: 16, overflowY: "auto", display: "grid", gap: 16 }}
         >
+          {info && info.gallery.length > 0 && (
+            <ModGallery images={info.gallery} title={mod.name} ja={ja} />
+          )}
+
+          {!info && remoteState === "loading" && (
+            <div style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
+              {ja ? "画像・説明文を読み込み中…" : "Loading screenshots…"}
+            </div>
+          )}
+
           {mod.mcVersions.length > 0 && (
             <div>
               <h4
@@ -335,6 +378,16 @@ export function ModDetail({
               </div>
             </div>
           )}
+
+          {info?.bodyText ? (
+            <TranslateBlock text={info.bodyText} ja={ja} maxHeight={280} />
+          ) : remoteState === "error" ? (
+            <div style={{ fontSize: 11.5, color: "var(--mc-dim)" }}>
+              {ja
+                ? "説明文・画像を取得できませんでした（配布元のAPIキー等をご確認ください）"
+                : "Could not load screenshots/description from the provider."}
+            </div>
+          ) : null}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
             <Section

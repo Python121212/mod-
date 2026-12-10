@@ -353,6 +353,99 @@ export function themeLabel(id: PackTheme, locale: "ja" | "en"): string {
   return THEME_LABEL[id]?.[locale] ?? id;
 }
 
+/* ------------------------------------------------------------------ */
+/* ユーザーが自分で追加したテーマ（マイテーマ）                         */
+/* ------------------------------------------------------------------ */
+
+/** 自分で作ったテーマ1件 */
+export type CustomTheme = {
+  id: string;
+  name: string;
+  /** 検索語（空白・カンマ区切りで複数） */
+  keywords: string[];
+  /** ピクセルアートID */
+  icon: string;
+  createdAt: string;
+};
+
+/** 「1 テーマあたりの検索語」の上限（多すぎると上流APIを叩きすぎる） */
+export const MAX_THEME_KEYWORDS = 12;
+
+/** 入力文字列 → 検索語の配列（カンマ・読点・空白・改行で区切る） */
+export function parseKeywords(raw: string, limit = MAX_THEME_KEYWORDS): string[] {
+  return [
+    ...new Set(
+      raw
+        .split(/[,、\n]+|\s{2,}/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    ),
+  ].slice(0, limit);
+}
+
+/** テーマIDの妥当性（API のクエリに載るので緩めに制限） */
+export function isValidCustomTheme(t: unknown): t is CustomTheme {
+  if (!t || typeof t !== "object") return false;
+  const x = t as Partial<CustomTheme>;
+  return (
+    typeof x.id === "string" &&
+    /^[\w-]{1,40}$/.test(x.id) &&
+    typeof x.name === "string" &&
+    x.name.trim().length > 0 &&
+    x.name.length <= 40 &&
+    Array.isArray(x.keywords) &&
+    x.keywords.length > 0 &&
+    x.keywords.length <= MAX_THEME_KEYWORDS &&
+    x.keywords.every((k) => typeof k === "string" && k.trim().length > 0 && k.length <= 60)
+  );
+}
+
+/** マイテーマを1つ作る（ID は衝突しないランダム） */
+export function makeCustomTheme(input: {
+  name: string;
+  keywords: string[] | string;
+  icon?: string;
+}): CustomTheme | null {
+  const name = input.name.trim().slice(0, 40);
+  const keywords = Array.isArray(input.keywords)
+    ? [...new Set(input.keywords.map((k) => k.trim()).filter(Boolean))].slice(0, MAX_THEME_KEYWORDS)
+    : parseKeywords(input.keywords);
+  if (!name || keywords.length === 0) return null;
+  return {
+    id: `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    keywords,
+    icon: input.icon || "crafting-table",
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/** テーマのアイコンに使えるピクセルアート（マイテーマ作成画面の選択肢） */
+export const THEME_ICON_CHOICES: string[] = [
+  "crafting-table",
+  "grass-block",
+  "sword",
+  "ender-pearl",
+  "furnace",
+  "rocket",
+  "chicken",
+  "apple",
+  "oak-log",
+  "plank",
+  "diamond",
+  "skull",
+  "campfire",
+  "comparator",
+  "shader",
+  "cobblestone",
+  "torii",
+  "elevator",
+  "book",
+  "blaze-rod",
+  "piston",
+  "redstone",
+];
+
 /** テーマのアイコン（ピクセルアートID） */
 export const THEME_ICON: Record<PackTheme, string> = {
   modern: "elevator",

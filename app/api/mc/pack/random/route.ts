@@ -13,6 +13,7 @@ import {
   RANDOM_VOCAB,
   THEME_VOCAB,
   detectCategories,
+  parseKeywords,
   sample,
   type PackTheme,
 } from "@/lib/random";
@@ -56,6 +57,22 @@ type Pick = {
 
 function isTheme(v: string): v is PackTheme {
   return (PACK_THEMES as string[]).includes(v);
+}
+
+/**
+ * 手動で追加したテーマ（マイテーマ）。
+ * ビルド済みテーマと同じ「theme=」で来るが、検索語は kw= で受け取る。
+ * 例: theme=custom-abc&kw=steampunk,airship,brass&themeName=Steampunk
+ */
+type CustomThemeInput = { id: string; name: string; keywords: string[] };
+
+function readCustomTheme(url: URL): CustomThemeInput | null {
+  const id = (url.searchParams.get("theme") ?? "").trim();
+  if (!/^custom-[\w-]{1,40}$/.test(id)) return null;
+  const keywords = parseKeywords(url.searchParams.get("kw") ?? "");
+  if (keywords.length === 0) return null;
+  const name = (url.searchParams.get("themeName") ?? "").trim().slice(0, 40) || "My theme";
+  return { id, name, keywords };
 }
 
 /**
@@ -103,8 +120,15 @@ export async function GET(request: Request) {
   const provider: ProviderChoice = rawProvider;
   const providers: ApiProvider[] = expandProviders(provider);
 
+  /* 組み込みテーマか、ユーザーが追加したマイテーマか */
+  const customTheme = readCustomTheme(url);
   const rawTheme = url.searchParams.get("theme") ?? "misc";
-  const theme: PackTheme = isTheme(rawTheme) ? rawTheme : "misc";
+  const theme: PackTheme | null = customTheme
+    ? null
+    : isTheme(rawTheme)
+      ? rawTheme
+      : "misc";
+  const themeLabel = customTheme?.name ?? theme ?? "misc";
   const loader = (url.searchParams.get("loader") ?? "any").toLowerCase();
   const version = url.searchParams.get("version") ?? "any";
   const size = Math.min(
@@ -126,7 +150,10 @@ export async function GET(request: Request) {
   const gameVersion = version === "any" ? null : version;
   const strictLoader = loader !== "any" && loader !== "vanilla";
 
-  const terms = sample(vocabFor(theme), TERMS_PER_THEME);
+  /* マイテーマは登録した検索語だけを使う（雰囲気がユーザー指定のものになる） */
+  const terms = customTheme
+    ? sample(customTheme.keywords, Math.min(TERMS_PER_THEME + 2, customTheme.keywords.length))
+    : sample(vocabFor(theme ?? "misc"), TERMS_PER_THEME);
 
   const startedAt = Date.now();
 
@@ -134,7 +161,7 @@ export async function GET(request: Request) {
     const categoryFor = (p: ApiProvider): string | undefined => {
       if (p !== "modrinth") return undefined;
       /* 存在しないカテゴリ名を渡すと Modrinth が 0 件になるので、対応表にあるものだけ */
-      return MR_THEME_CATEGORY[theme];
+      return theme ? MR_THEME_CATEGORY[theme] : undefined;
     };
 
     /* 両方のときは語数を半分にして、上流APIへの負荷と待ち時間を抑える */
@@ -272,7 +299,10 @@ export async function GET(request: Request) {
     /* 厳しい条件（例: NeoForge 1.21.5）で 2 件以下しか残らないときは、
        別の検索語で一度だけ引き直す。無いものを混ぜるのではなく「探し直す」。 */
     if (resolved.filter(Boolean).length < Math.min(size, 3) && Date.now() - startedAt < RESOLVE_BUDGET_MS / 2) {
-      const more = sample(vocabFor(theme), TERMS_PER_THEME * 2).filter((t) => !used.includes(t));
+      const more = sample(
+        customTheme ? customTheme.keywords : vocabFor(theme ?? "misc"),
+        TERMS_PER_THEME * 2
+      ).filter((t) => !used.includes(t));
       if (more.length > 0) {
         const extra = await runSearch(more.slice(0, perProviderTerms));
         const merged = dedupeHits(
@@ -456,7 +486,17 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       {
-        theme,
+        theme: themeLabel,
+        /* マイテーマで生成したときは、作成・保存に必要な情報をそのまま返す */
+        customTheme: customTheme
+          ? {
+              id: customTheme.id,
+              name: customTheme.name,
+              keywords: customTheme.keywords,
+              icon: "crafting-table",
+              createdAt: new Date().toISOString(),
+            }
+          : undefined,
         provider,
         loader: packLoader ?? loader,
         version: packVersion ?? version,

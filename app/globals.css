@@ -1271,6 +1271,144 @@ hr,
   .pack-gen-filters > div { grid-column: 1 / -1; }
 }
 
+/* ---------- MOD 詳細: 画像ギャラリー / ライトボックス ---------- */
+.mod-gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.mod-gallery-item {
+  padding: 0;
+  border: 2px solid #000;
+  background: #14171c;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  width: 116px;
+  height: 76px;
+  overflow: hidden;
+  cursor: zoom-in;
+  display: block;
+  position: relative;
+}
+.mod-gallery-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  image-rendering: auto;
+}
+.mod-gallery-item:hover { border-color: var(--mc-accent); }
+.mod-gallery-more { height: 76px; width: 90px; justify-content: center; }
+
+.mod-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(2, 4, 7, .9);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.mod-lightbox-inner {
+  display: grid;
+  gap: 8px;
+  max-width: min(1100px, 100%);
+  max-height: 92vh;
+  justify-items: center;
+}
+.mod-lightbox-inner img {
+  max-width: 100%;
+  max-height: calc(92vh - 46px);
+  height: auto;
+  object-fit: contain;
+  border: 2px solid #000;
+  background: #0b0d12;
+  box-shadow: 0 10px 40px rgba(0,0,0,.6);
+}
+.mod-lightbox-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ---------- 説明文の言語切り替え ---------- */
+.mc-seg {
+  display: inline-flex;
+  border: 2px solid #000;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  background: #161a20;
+}
+.mc-seg-btn {
+  font: inherit;
+  font-size: 11px;
+  padding: 3px 9px;
+  color: var(--mc-dim);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.mc-seg-btn + .mc-seg-btn { border-left: 1px solid var(--mc-line-soft); }
+.mc-seg-btn[aria-pressed="true"] {
+  background: var(--mc-accent);
+  color: #0b0d12;
+  font-weight: 700;
+}
+.mc-seg-btn:hover[aria-pressed="false"] { color: var(--mc-text); }
+
+@media (max-width: 640px) {
+  .mod-gallery-item { width: calc(50% - 3px); height: 92px; }
+  .mod-gallery-more { width: 100%; height: 32px; }
+  .mod-lightbox { padding: 8px; }
+}
+
+/* ランダムパック: マイテーマ（自分で追加したテーマ） */
+.my-theme-chip { position: relative; }
+.my-theme-chip .my-theme-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.my-theme-chip .my-theme-del {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 0;
+  color: var(--mc-dim);
+  line-height: 1;
+}
+.my-theme-chip .my-theme-del:hover { color: #ff9a8c; border-color: rgba(224,80,63,.55); }
+.my-theme-form { border-color: rgba(110,232,110,.35); }
+.my-theme-form input {
+  width: 100%;
+  min-width: 0;
+}
+.icon-pick {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: rgba(255,255,255,.04);
+  border: 1px solid var(--mc-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.icon-pick:hover { border-color: var(--mc-accent); }
+@media (max-width: 640px) {
+  /* スマホではマイテーマも横 1 行スクロール（組み込みテーマと同じ扱い） */
+  .my-themes {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    gap: 5px !important;
+    padding-bottom: 3px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .my-themes::-webkit-scrollbar { display: none; }
+  .my-themes > * { flex: 0 0 auto; }
+  .my-themes > span:first-of-type { display: none; }
+  .icon-pick { width: 26px; height: 26px; }
+}
+
 /* ランダムパック: テーマの例カード */
 .theme-example-grid {
   display: grid;
