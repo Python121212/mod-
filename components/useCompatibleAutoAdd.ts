@@ -25,7 +25,8 @@ export type CompatCandidate = {
   slug?: string;
   provider: "modrinth" | "curseforge";
   name: string;
-  reason: "required" | "compatible";
+  /** 必須依存のみ（相性MODは候補に出さない） */
+  reason: "required";
   /** 由来（どの MOD の依存 / 相性か） */
   from: string;
   side: PackSide;
@@ -33,6 +34,8 @@ export type CompatCandidate = {
 
 export type CompatPlan = {
   packId: string;
+  /** 「Forge」など、判定に使ったローダー名（画面表示用） */
+  loaderLabel: string;
   candidates: CompatCandidate[];
   /** 調査した MOD 数・候補ゼロの理由など */
   scanned: number;
@@ -51,37 +54,94 @@ type UseProps = {
 
 type FindResult = { entry?: ModEntry; slug?: string; provider: "modrinth" | "curseforge"; name: string };
 
-/** 「Fabric API」のような名前で検索して、いちばん近い MOD を見つける */
-async function findByName(name: string, loader: LoaderId | "any"): Promise<FindResult | null> {
+/**
+ * ローダーの互換判定。
+ * Forge のパックに Fabric 専用 MOD を入れない、が最優先。
+ * （配布元は Fabric/Quilt を近縁、Forge/NeoForge を近縁として扱う）
+ */
+const LOADER_FAMILY: Record<string, string> = {
+  fabric: "fabric",
+  quilt: "fabric",
+  forge: "forge",
+  neoforge: "forge",
+};
+
+function loaderFamily(v: string): string {
+  return LOADER_FAMILY[v.toLowerCase()] ?? v.toLowerCase();
+}
+
+/** loader 指定があるとき、そのローダー（か近縁）で動く MOD か */
+export function runsOnLoader(loaders: string[] | undefined, loader: LoaderId | "any"): boolean {
+  if (!loader || loader === "any") return true;
+  if (!loaders || loaders.length === 0) {
+    /* ローダー情報が無いものは「もしかしたら動く」ので候補には残す */
+    return true;
+  }
+  const want = loaderFamily(loader);
+  return loaders.some((l) => loaderFamily(l) === want);
+}
+
+/** 名前の正規化（"Fabric API" と "fabric-api" を同じとみなす） */
+const normName = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** 既に判明しているローダーで、この MOD がそのローダー向けか */
+function loaderFromKnown(input: {
+  modId?: string;
+  title?: string;
+  summary?: string;
+}): LoaderId | "any" {
+  const text = [input.modId, input.title, input.summary].filter(Boolean).join(" ").toLowerCase();
+  if (/neoforge/.test(text)) return "neoforge";
+  if (/quilt/.test(text)) return "quilt";
+  if (/\bfabric\b|fabric api|fabric-api/.test(text)) return "fabric";
+  if (/\bforge\b/.test(text)) return "forge";
+  return "any";
+}
+
+/**
+ * 「Fabric API」のような名前で検索して、いちばん近い MOD を見つける。
+ * パックのローダーで動かない MOD は候補から外す（Fabric 専用を Forge に入れない）。
+ */
+async function findByName(
+  name: string,
+  loader: LoaderId | "any"
+): Promise<FindResult | null> {
   try {
-    const qs = new URLSearchParams({
-      provider: "both",
-      q: name,
-      limit: "5",
-    });
-    if (loader !== "any") qs.set("loader", loader);
+    const qs = new URLSearchParams({ provider: "both", q: name, limit: "8" });
     const res = await fetch(`/api/mc/search?${qs.toString()}`);
     if (!res.ok) return null;
     const data = (await res.json()) as {
-      hits?: { provider: "modrinth" | "curseforge"; id: string; slug: string; title: string }[];
+      hits?: {
+        provider: "modrinth" | "curseforge";
+        id: string;
+        slug: string;
+        title: string;
+        loaders?: string[];
+      }[];
     };
     const hits = data.hits ?? [];
     if (hits.length === 0) return null;
 
+    /* ローダーが合うものだけ残す（合うものが無ければ採用しない） */
+    const compatible = hits.filter((h) => runsOnLoader(h.loaders, loader));
+    if (compatible.length === 0) return null;
+
     /* 名前がほぼ一致するものを優先（"Fabric API" vs "fabric-api"） */
-    const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const target = norm(name);
-    const best =
-      hits.find((h) => norm(h.title) === target || norm(h.slug) === target) ??
-      hits.find((h) => norm(h.title).includes(target) || target.includes(norm(h.title))) ??
-      hits[0];
+    const target = normName(name);
+    const byName =
+      compatible.find((h) => normName(h.title) === target || normName(h.slug) === target) ??
+      compatible.find((h) => normName(h.title).includes(target) || target.includes(normName(h.title))) ??
+      compatible[0];
 
     try {
-      const d = await fetchModDetail(best.provider, best.id);
+      const d = await fetchModDetail(byName.provider, byName.id);
+      /* 詳細のローダーでもう一度確認（検索結果の loaders が空のことがある） */
+      if (!runsOnLoader(d.loaders, loader)) return null;
       const entry = detailToEntry(d, { summary: d.description.slice(0, 160) });
-      return { entry, provider: best.provider, name: d.title };
+      return { entry, provider: byName.provider, name: d.title };
     } catch {
-      return { slug: best.slug, provider: best.provider, name: best.title };
+      /* 詳細が取れないなら検索結果だけで判断する */
+      return { slug: byName.slug, provider: byName.provider, name: byName.title };
     }
   } catch {
     return null;
@@ -146,18 +206,29 @@ export function useCompatibleAutoAdd({ pack, mods, store, onNotify }: UseProps) 
           }
         }
 
-        const wanted = depTree.filter((d) => d.kind === "required" || d.kind === "optional");
-
-        /* 必須依存 → 相性(optional) の順 */
-        wanted.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "required" ? -1 : 1));
+        /* 「必須依存」だけを対象にする。
+           （optional は「相性MOD」であって、無くても動く。勝手に増やすと
+             パックが膨らむだけなので出さない） */
+        const wanted = depTree.filter((d) => d.kind === "required");
 
         for (const dep of wanted) {
           const key = (dep.slug ?? dep.name).toLowerCase();
           if (seen.has(key)) continue;
+          /* slug が取れない依存でも、名前で重複を防ぐ */
+          if (seen.has(dep.name.toLowerCase())) continue;
           if (inPack.has(key)) continue;
 
           const existing = dep.slug ? findExisting(dep.slug) : findExisting(dep.name);
           if (existing) {
+            /* メモにあるMODでも、パックのローダーで動かないなら候補にしない
+               （Fabric専用MODをForgeのパックに足さない） */
+            if (!runsOnLoader(existing.loader, pack.loader)) {
+              skipped.push({
+                name: existing.name,
+                reason: `${label} の必須依存だが ${pack.loader} では動作しないため除外`,
+              });
+              continue;
+            }
             if (inPack.has(existing.id)) {
               seen.add(key);
               continue;
@@ -171,7 +242,7 @@ export function useCompatibleAutoAdd({ pack, mods, store, onNotify }: UseProps) 
                 ? "modrinth"
                 : "curseforge") as "modrinth" | "curseforge",
               name: existing.name,
-              reason: dep.kind === "required" ? "required" : "compatible",
+              reason: "required",
               from: label,
               side: guessPackSide({
                 modId: existing.modId,
@@ -183,13 +254,20 @@ export function useCompatibleAutoAdd({ pack, mods, store, onNotify }: UseProps) 
             continue;
           }
 
-          /* メモに無い → 検索で見つけてくる */
+          /* メモに無い → 検索で見つけてくる（ローダーが合うものだけ） */
           setProgress(`「${dep.name}」を探しています…`);
           const found = await findByName(dep.slug ?? dep.name, pack.loader);
           if (!found) {
             skipped.push({
               name: dep.name,
-              reason: `${label} の${dep.kind === "required" ? "必須依存" : "関連MOD"}（見つかりませんでした）`,
+              reason: `${label} の必須依存（${pack.loader} 向けが見つかりませんでした）`,
+            });
+            continue;
+          }
+          if (found.entry && !runsOnLoader(found.entry.loader, pack.loader)) {
+            skipped.push({
+              name: found.name,
+              reason: `${label} の必須依存だが ${pack.loader} では動作しないため除外`,
             });
             continue;
           }
@@ -203,7 +281,7 @@ export function useCompatibleAutoAdd({ pack, mods, store, onNotify }: UseProps) 
             slug: found.slug,
             provider: found.provider,
             name: found.name,
-            reason: dep.kind === "required" ? "required" : "compatible",
+            reason: "required",
             from: label,
             side: guessPackSide({
               modId: found.entry?.modId ?? found.slug ?? found.name,
@@ -215,9 +293,13 @@ export function useCompatibleAutoAdd({ pack, mods, store, onNotify }: UseProps) 
         }
       }
 
-      /* 必須 → 相性 の順に並べる */
-      candidates.sort((a, b) => (a.reason === b.reason ? 0 : a.reason === "required" ? -1 : 1));
-      setPlan({ packId: pack.id, candidates, scanned: packMods.length, skipped });
+      setPlan({
+        packId: pack.id,
+        loaderLabel: pack.loader.charAt(0).toUpperCase() + pack.loader.slice(1),
+        candidates,
+        scanned: packMods.length,
+        skipped,
+      });
     } finally {
       setBusy(false);
       setProgress("");

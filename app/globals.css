@@ -16,10 +16,10 @@
   --mc-line: #4c525e;
   --mc-line-soft: #3a3f49;
 
-  /* 文字 */
-  --mc-text: #f2f3f5;
-  --mc-muted: #b9bfc9;
-  --mc-dim: #9aa2b0;
+  /* 文字（背景の石テクスチャに負けないよう明るめ） */
+  --mc-text: #f7f8fa;
+  --mc-muted: #d2d7df;
+  --mc-dim: #b0b8c4;
 
   /* アクセント（マイクラの色） */
   --mc-accent: #5ee65e;
@@ -123,6 +123,27 @@ input, textarea, select {
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
+/* チェックボックス・ラジオは上のテキストボックス見た目を継承させない。
+   （width:100% / 影 / 余白が効くと巨大なバーになる） */
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--mc-accent);
+  box-shadow: none;
+  background: none;
+  border: 0;
+  flex: none;
+}
+input[type="range"] {
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  box-shadow: none;
+  accent-color: var(--mc-accent);
+}
 input::placeholder, textarea::placeholder { color: #5f6774; }
 input:focus, textarea:focus, select:focus {
   border-right-color: var(--mc-accent);
@@ -179,11 +200,14 @@ textarea {
   text-shadow: none;
 }
 
-/* 本文は行間を広げて読みやすく */
+/* 本文は行間を広げて読みやすく。
+   石テクスチャの上でも沈まないよう、ごく薄い影を 1px だけ落とす
+   （マイクラのドットフォント自体は変えない） */
 body {
   font-size: 14.5px;
   line-height: 1.72;
   letter-spacing: 0.012em;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45);
 }
 
 /* ロゴは MC のタイトルロゴ風（石テクスチャ + 濃い縁取り + 落ち影） */
@@ -618,6 +642,21 @@ body {
     max-height: 46%;
   }
   .search-detail { flex: 1 1 auto; }
+}
+
+/* ---------- 互換MOD（必須依存）パネル ---------- */
+/* 行はタップで切り替え。狭い画面でも文字を潰さないサイズを保つ */
+.compat-panel .compat-row { min-height: 44px; } /* タップ領域 */
+.compat-panel .compat-row:active { filter: brightness(1.1); }
+.compat-list { scrollbar-width: thin; }
+
+@media (max-width: 640px) {
+  .compat-panel { padding: 8px !important; gap: 10px !important; }
+  .compat-panel .compat-row { padding: 10px 10px !important; }
+  .compat-panel .compat-row span { font-size: 13.5px !important; line-height: 1.45 !important; }
+  .compat-panel .compat-row span + span { font-size: 12px !important; }
+  .compat-list { max-height: 46vh !important; }
+  .compat-panel .mc-btn { min-height: 40px; }
 }
 
 /* ---------- スマホ: 検索モーダルを全画面化 ---------- */
